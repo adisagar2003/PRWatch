@@ -127,3 +127,9 @@ describe('config', () => {
     expect(await loadConfig()).toEqual(c);
   });
 });
+
+it('keeps security opt-in and rejects unknown modes', async () => {
+  expect((await loadConfig()).security).toBe('off');
+  await fs.writeFile(path.join(tmp, 'config.json'), JSON.stringify({ security: true }));
+  await expect(loadConfig()).rejects.toThrow(/security/);
+});

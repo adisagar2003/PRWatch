@@ -179,3 +179,17 @@ describe('App dashboard', () => {
     expect(plain(lastFrame())).toMatch(/invalid state/);
   });
 });
+
+it('cycles security modes and shows a security block in the review history', async () => {
+  await seed({ history: [{ repo: 'a/b', pr: 7, title: 'Example', author: 'adi', kind: 'review',
+    at: iso(1), durationMs: 20, outcome: 'posted', security: { verdict: 'block' } }] });
+  const { stdin, lastFrame } = app();
+  await settle();
+  expect(plain(lastFrame())).toContain('BLOCK');
+  for (const mode of ['builtin', 'full', 'off']) {
+    stdin.write('s');
+    await settle(90);
+    expect(plain(lastFrame())).toContain('security ' + mode);
+    expect(JSON.parse(await fs.readFile(path.join(tmp, 'config.json'), 'utf8')).security).toBe(mode);
+  }
+});

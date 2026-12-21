@@ -57,13 +57,24 @@ tick → listOpenPRs → prsNeedingReview (filter.ts)
 8. **`state.json` is hand-validated.** New fields must be optional
    (`field?:`) so old state files still load.
 
+## Internal security review
+
+`src/security/index.ts` is the entry point for SecurityWatch inside PRWatch.
+It receives the full diff pinned to the listed base and cloned head. It has
+no publishing or merge interface. The existing job owns the checkout, posts
+one combined review and sends coverage and verdicts to the history record.
+General review text and merge confidence cannot lower a security verdict.
+History is evidence for those exact revisions, never a current merge permission.
+The opt-in modes are described in README.md. With security and re-review
+enabled, conflict-resolution commits also trigger a fresh review.
+
 ## The features
 
 | # | Feature | Touches | Main gotcha |
 |---|---|---|---|
 | 1 | **Review profiles** (Quiet / Chill / Assertive) | `config.ts` (new `profile` key), `rubric.ts` | Decided: a tone line appended after the rubric in `prompt.ts`, so it applies to repo/home overrides too. `chill` adds nothing (current behavior). |
 | 2 | **Review order diagram + merge confidence** | `rubric.ts` only | Spec: `docs/superpowers/specs/2026-10-11-review-order-and-merge-confidence.md`. Partly covers Codegraph / semantic diffs. |
-| 3 | **Re-review on push** | `state.ts`, `filter.ts`, `job.ts` | Breaks Rule 1 on purpose: `reviewed` must become SHA-aware and the marker check must compare SHAs. **prwatch's own conflict-merge commits change the head SHA, so they must not trigger a re-review.** Review only the diff since the last reviewed SHA. Old state must migrate. |
+| 3 | **Re-review on push** | `state.ts`, `filter.ts`, `job.ts` | Breaks Rule 1 on purpose: `reviewed` must become SHA-aware and the marker check must compare SHAs. Skip prwatch's own conflict merges only when security is off. Review only the diff since the last reviewed SHA. Old state must migrate. |
 | 4 | **Learnings** | new `~/.prwatch/learnings.md` (+ repo `.prwatch/learnings.md`), `prompt.ts` | Who adds entries (TUI? a `@prwatch learn …` comment, which needs #5?). Cap the size so the prompt doesn't grow forever. |
 | 5 | **Chat: reply when tagged `@prwatch`** | `ForgeAdapter` (list comments since X), `state.ts` (last handled comment id per PR), new chat job | **Security:** on a public repo anyone can tag the bot and run *your* agent on *your* subscription with their text. Default to replying only to repo collaborators. Never let the question run with `write: true`. |
 | 6 | **Line comments with suggested fixes** | `ForgeAdapter` (new `postReview` via `gh api …/pulls/N/reviews`), `job.ts`, rubric | Breaks Rule 6: the agent must return structured output (JSON: file, line, body, suggestion) that we parse and validate. GitHub rejects the **whole** review if one comment's line isn't in the diff, so validate lines against the diff first and fall back to the summary comment. |

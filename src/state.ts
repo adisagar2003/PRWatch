@@ -1,3 +1,4 @@
+import type { SecurityEvidence } from './security/types.js';
 import fs from 'node:fs/promises';
 import { statePath, prwatchHome } from './paths.js';
 import type { PR } from './forge/types.js';
@@ -17,6 +18,7 @@ export interface ReviewRecord {
   outcome: ReviewOutcome;
   rereview: boolean;
   fromFork?: boolean;
+  security?: SecurityEvidence;
 }
 
 /** The job the daemon is running right now, so the TUI can show it live. */

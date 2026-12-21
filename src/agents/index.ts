@@ -19,7 +19,7 @@ export interface AgentAdapter {
   isInstalled(): Promise<boolean>;
   checkAuth(): Promise<AgentAuth>;
   /** `write: true` lets the agent edit files in cwd — needed to resolve conflicts, not to review. */
-  review(opts: { cwd: string; prompt: string; timeoutMs: number; write?: boolean }): Promise<string>;
+  review(opts: { cwd: string; prompt: string; timeoutMs: number; write?: boolean; security?: boolean }): Promise<string>;
 }
 
 const AUTH_TIMEOUT_MS = 10_000;
@@ -52,7 +52,15 @@ export function makeAgent(
         return 'not-authed';
       }
     },
-    review({ cwd, prompt, timeoutMs, write = false }) {
+    review({ cwd, prompt, timeoutMs, write = false, security = false }) {
+      if (security) {
+        if (write || name === 'opencode') throw new Error('security review requires read-only tools');
+        const args = name === 'claude'
+          ? ['-p', '--setting-sources=user', '--strict-mcp-config', '--permission-mode=dontAsk',
+            '--tools=Read', '--allowedTools=Read', '--', prompt]
+          : ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', prompt];
+        return runCommand(bin, args, { cwd, timeoutMs, restricted: true });
+      }
       return runCommand(bin, buildArgs(prompt, write), { cwd, timeoutMs });
     },
   };

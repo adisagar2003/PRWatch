@@ -1,0 +1,169 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { runCommand } from '../run-command.js';
+import { loadConfig } from '../config.js';
+import { loadState } from '../state.js';
+import { summarize, type Pull } from './model.js';
+
+const exec = promisify(execFile);
+const DAY = 86_400_000;
+const repoName = /^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/;
+const sha = /^[0-9a-f]{40}$/;
+const proofPath = /^docs\/proof\/(?:[\w.-]+\/)*[\w.-]+\.(gif|png|jpe?g|webp|mp4)$/i;
+
+interface Merge {
+  number: number;
+  title: string;
+  createdAt: string;
+  mergedAt: string;
+  author: { login: string } | null;
+  mergeCommit: { oid: string } | null;
+  reviews: { nodes: { author: { login: string } | null; submittedAt: string | null }[] };
+  files: { nodes: { path: string }[] } | null;
+}
+type Page<T> = {
+  data: {
+    repository: {
+      defaultBranchRef: { name: string };
+      pullRequests: { nodes: T[]; pageInfo: { hasNextPage: boolean; endCursor: string } };
+    };
+  };
+};
+
+const openFields = `
+  headRefOid baseRefOid baseRefName isDraft mergeable mergeStateStatus reviewDecision
+  additions deletions changedFiles
+  files(first:100) { nodes { path } pageInfo { hasNextPage } }
+  commits(last:1) { nodes { commit { oid statusCheckRollup { state } } } }`;
+const mergedFields = `
+  mergedAt mergeCommit { oid }
+  reviews(first:20) { nodes { submittedAt author { login } } }
+  files(first:100) { nodes { path } }`;
+
+type Query = (args: string[]) => Promise<string>;
+const query: Query = (args) => runCommand('gh', args, { timeoutMs: 30_000 });
+
+/** Page by update time. A merge cannot be more recent than its last update. */
+export async function list<T extends Pull | Merge>(
+  repo: string,
+  state: 'OPEN' | 'MERGED',
+  since: number,
+  run = query,
+) {
+  if (!repoName.test(repo) || repo.endsWith('/..') || repo.endsWith('/.'))
+    throw new Error('invalid repository');
+  const [owner, name] = repo.split('/');
+  const text = `query($owner:String!,$name:String!,$cursor:String) {
+    repository(owner:$owner,name:$name) {
+      defaultBranchRef { name }
+      pullRequests(first:30, after:$cursor, states:[${state}], orderBy:{field:UPDATED_AT,direction:DESC}) {
+        pageInfo { hasNextPage endCursor }
+        nodes { number title createdAt updatedAt author { login } ${state === 'OPEN' ? openFields : mergedFields} }
+      }
+    }
+  }`;
+  const nodes: T[] = [];
+  let cursor = '';
+  for (let page = 0; ; page++) {
+    const args = ['api', 'graphql', '-f', 'query=' + text, '-f', 'owner=' + owner, '-f', 'name=' + name];
+    if (cursor) args.push('-f', 'cursor=' + cursor);
+    const response: Page<T & { updatedAt: string }> = JSON.parse(await run(args));
+    const { defaultBranchRef, pullRequests } = response.data.repository;
+    nodes.push(...pullRequests.nodes.filter((p) => !('mergedAt' in p) || Date.parse(p.mergedAt) >= since));
+    const last = pullRequests.nodes.at(-1);
+    const done =
+      !pullRequests.pageInfo.hasNextPage || (state === 'MERGED' && last && Date.parse(last.updatedAt) < since);
+    if (done || page === 19) return { nodes, main: defaultBranchRef.name, truncated: !done };
+    cursor = pullRequests.pageInfo.endCursor;
+    if (!cursor) throw new Error('missing cursor');
+  }
+}
+
+export function mergedRow(repo: string, pr: Merge) {
+  const first = pr.reviews.nodes.find((r) => r.submittedAt && r.author && r.author.login !== pr.author?.login);
+  const files =
+    pr.files?.nodes.map((f) => f.path).filter((p) => proofPath.test(p) && !p.split('/').includes('..')) ?? [];
+  const preview = files.find((p) => /\/(lineup|preview|screenshot|turntable|showreel)\./i.test(p)) ?? files[0];
+  return {
+    repo,
+    number: pr.number,
+    title: pr.title,
+    merged: pr.mergedAt,
+    created: pr.createdAt,
+    review: first?.submittedAt ?? null,
+    head: pr.mergeCommit?.oid,
+    preview,
+  };
+}
+
+export async function snapshot() {
+  const [config, local] = await Promise.all([loadConfig(), loadState()]);
+  const since = Date.now() - 60 * DAY;
+  const repos = [...new Set(config.repos)];
+  const open: ReturnType<typeof summarize>[] = [];
+  const merged: ReturnType<typeof mergedRow>[] = [];
+  const warnings: string[] = [];
+  for (const repo of repos) {
+    const [active, archive] = await Promise.allSettled([
+      list<Pull>(repo, 'OPEN', since),
+      list<Merge>(repo, 'MERGED', since),
+    ]);
+    if (active.status === 'fulfilled') {
+      const { nodes, main, truncated } = active.value;
+      open.push(...nodes.map((p) => summarize(repo, main, p, local.history ?? [], config.security)));
+      if (truncated) warnings.push(repo + ' · Only the first 600 open PRs are shown.');
+    } else warnings.push(repo + ' · Open PRs unavailable. Check gh auth status and repository access.');
+    if (archive.status === 'fulfilled') {
+      merged.push(...archive.value.nodes.map((p) => mergedRow(repo, p)));
+      if (archive.value.truncated) warnings.push(repo + ' · Merge history is partial.');
+    } else warnings.push(repo + ' · Merge history unavailable. Totals may be incomplete.');
+  }
+  return {
+    repos,
+    open,
+    merged: merged.sort((a, b) => Date.parse(b.merged) - Date.parse(a.merged)),
+    warnings,
+    jobs: (local.history ?? [])
+      .filter((job) => repos.includes(job.repo) && job.kind === 'review')
+      .map(({ repo, pr, at, outcome, durationMs }) => ({ repo, pr, at, outcome, durationMs })),
+    mode: config.security,
+    at: new Date().toISOString(),
+    lastTick: local.lastTickAt,
+  };
+}
+export type Snapshot = Awaited<ReturnType<typeof snapshot>>;
+
+/** Only fetch an exact, revision-pinned path discovered in a watched merge. */
+export async function readProof(pr: Snapshot['merged'][number]) {
+  if (
+    !pr.preview ||
+    !pr.head ||
+    !repoName.test(pr.repo) ||
+    !sha.test(pr.head) ||
+    !proofPath.test(pr.preview) ||
+    pr.preview.split('/').includes('..')
+  )
+    throw new Error('invalid proof');
+  const { stdout } = await exec(
+    'gh',
+    [
+      'api',
+      '-H',
+      'Accept: application/vnd.github.raw+json',
+      'repos/' + pr.repo + '/contents/' + pr.preview + '?ref=' + pr.head,
+    ],
+    { encoding: 'buffer', timeout: 25_000, maxBuffer: 16 * 1024 * 1024 },
+  );
+  const type = proofType(stdout);
+  if (!type) throw new Error('unsupported proof');
+  return { type, bytes: stdout };
+}
+
+export function proofType(bytes: Buffer) {
+  const magic = bytes.subarray(0, 12).toString('hex');
+  if (magic.startsWith('89504e470d0a1a0a')) return 'image/png';
+  if (magic.startsWith('ffd8ff')) return 'image/jpeg';
+  if (/^47494638(37|39)61/.test(magic)) return 'image/gif';
+  if (/^52494646.{8}57454250/.test(magic)) return 'image/webp';
+  if (/^.{8}66747970/.test(magic)) return 'video/mp4';
+}

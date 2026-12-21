@@ -1,3 +1,4 @@
+import { SECURITY_MODES, type SecurityMode } from './security/types.js';
 import fs from 'node:fs/promises';
 import { configPath, prwatchHome } from './paths.js';
 
@@ -22,6 +23,7 @@ export interface Config {
   lineComments: boolean;
   /** Answer "@prwatch …" questions from repo collaborators in PR comments. */
   chat: boolean;
+  security: SecurityMode;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -35,6 +37,7 @@ export const DEFAULT_CONFIG: Config = {
   profile: 'chill',
   lineComments: false,
   chat: false,
+  security: 'off',
 };
 
 function validateConfig(c: unknown): Config {
@@ -79,6 +82,10 @@ function validateConfig(c: unknown): Config {
 
   if (typeof merged.lineComments !== 'boolean') {
     throw new Error('lineComments must be a boolean');
+  }
+
+  if (!SECURITY_MODES.includes(merged.security)) {
+    throw new Error('security must be off, builtin or full');
   }
 
   // Validate chat

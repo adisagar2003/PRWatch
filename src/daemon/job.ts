@@ -1,3 +1,5 @@
+import { reviewSecurity } from '../security/index.js';
+import type { SecurityEvidence, SecurityMode } from '../security/types.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { ForgeAdapter, PR } from '../forge/types.js';
@@ -21,6 +23,8 @@ export interface JobDeps {
   onReviewedHead?: (sha: string) => void;
   profile?: ReviewProfile;
   lineComments?: boolean;
+  security?: SecurityMode;
+  onSecurity?: (evidence: SecurityEvidence) => void;
 }
 
 const MIN_OUTPUT_CHARS = 50;
@@ -89,6 +93,16 @@ export async function runReviewJob(
       log(`skip ${repo}#${pr.number}: prwatch comment already exists`);
       return 'skipped-existing';
     }
+    let securitySection = '';
+    if (deps.security && deps.security !== 'off') {
+      const diff = await forge.getDiff(repo, pr.baseSha ?? pr.baseRef, head);
+      const { evidence, markdown } = await reviewSecurity({
+        mode: deps.security, dir, diff, headSha: head, baseSha: pr.baseSha, agent, timeoutMs,
+      });
+      deps.onSecurity?.(evidence);
+      log(`security ${repo}#${pr.number} at ${head.slice(0, 7)}: ${evidence.verdict}`);
+      securitySection = markdown + '\n\n---\n\n';
+    }
     const rubric = await resolveRubric(dir);
     const prompt = buildPrompt(rubric, repo, pr, profile, await resolveLearnings(dir)) + (sinceSha ? reReviewNote(sinceSha) : '')
       + (lineComments ? lineCommentsNote() : '');
@@ -105,7 +119,7 @@ export async function runReviewJob(
     const heading = sinceSha ? `**🔁 Re-review** — changes since \`${sinceSha.slice(0, 7)}\`\n\n` : '';
     await forge.postComment(
       repo, pr.number,
-      `${MARKER}\n${headMarker(head)}\n${heading}${output}${attribution(agent.name)}`,
+      `${MARKER}\n${headMarker(head)}\n${heading}${securitySection}${output}${attribution(agent.name)}`,
     );
     log(`posted review for ${repo}#${pr.number}${sinceSha ? ` (re-review since ${sinceSha.slice(0, 7)})` : ''}`);
     if (lineComments && comments.length > 0) {

@@ -68,7 +68,7 @@ export class GitHubForge implements ForgeAdapter {
     const raw = JSON.parse(stdout) as Array<{
       number: number; title: string; body: string | null;
       created_at: string; head: { ref: string; sha: string; repo: { full_name: string } | null };
-      base: { ref: string }; user: { login: string };
+      base: { ref: string; sha: string }; user: { login: string };
     }>;
     return raw.map((p) => ({
       number: p.number,
@@ -78,6 +78,7 @@ export class GitHubForge implements ForgeAdapter {
       headRef: p.head.ref,
       headSha: p.head.sha,
       baseRef: p.base.ref,
+      baseSha: p.base.sha,
       // GitHub names are case-insensitive; the configured repo may not match full_name's case.
       fromFork: p.head.repo?.full_name.toLowerCase() !== repo.toLowerCase(),
       author: p.user.login,

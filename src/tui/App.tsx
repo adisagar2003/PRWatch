@@ -58,6 +58,11 @@ export function App({
     } else if (input === 'l') setShowLog((v) => !v);
     else if (input === 'r') setScreen('repos');
     else if (input === 'a') setScreen('agent');
+    else if (input === 's') {
+      const security = config.security === 'off' ? 'builtin' : config.security === 'builtin' ? 'full' : 'off';
+      update({ security });
+      setMessage(`security ${security}`);
+    }
     else if (input === 'c') {
       update({ autoResolveConflicts: !config.autoResolveConflicts });
       setMessage(`conflict auto-fix ${config.autoResolveConflicts ? 'off' : 'on'}`);
@@ -69,7 +74,7 @@ export function App({
   const keys: Array<[string, string]> =
     screen !== 'dashboard' ? [['↑↓', 'move'], ['⏎', 'select'], ['esc', 'back']]
       : empty ? [['r', 'add a repo'], ['a', 'agent'], ['q', 'quit']]
-        : [['↑↓', 'move'], ['⏎', 'open PR'], ['l', showLog ? 'reviews' : 'log'], ['r', 'repos'], ['a', 'agent'], ['c', 'auto-fix'], ['i', 'service'], ['q', 'quit']];
+        : [['↑↓', 'move'], ['⏎', 'open PR'], ['l', showLog ? 'reviews' : 'log'], ['r', 'repos'], ['a', 'agent'], ['s', 'security'], ['c', 'auto-fix'], ['i', 'service'], ['q', 'quit']];
 
   return (
     <Box flexDirection="column" width={width} height={rows}>

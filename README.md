@@ -48,9 +48,23 @@ npm install -g prwatch
 
 ```sh
 prw                   # TUI: add repos, pick your agent, check status
+prw dashboard         # open the local browser dashboard
 prw daemon            # start the watcher in the foreground (tmux-friendly)
 prw service install   # optional: run at login via launchd/systemd
 ```
+
+### Local dashboard
+
+Use `prw` and press **r** to choose repositories, then run `prw dashboard`. This separate process reads GitHub through the signed-in `gh` CLI and reads local review history. It works without starting the daemon. The page refreshes roughly once a minute. Press Ctrl+C in the terminal to stop it.
+
+The server listens on a random loopback port. Treat its unique URL as private. Pass `--no-open` to print it without launching a browser. No GitHub token goes to the page.
+
+- **Activity** compares the last 7, 14 or 30 UTC calendar days including today against the preceding window. The line shows daily medians. The headline median uses all eligible merges. Review wait runs from opening to the first submitted non-author review found in the first 20 reviews, including bot reviews. Missing times are excluded. Hover, click or use arrow keys to inspect a date.
+- **Open PR health** filters the board by unresolved CI, unresolved security or high risk. Select a card to inspect its checks and changed paths. Low risk is reserved for small documentation changes. Sensitive paths, more than 500 changed lines or incomplete file coverage raise risk to high.
+- **Ready** requires low risk, passing head CI, a clean merge into the default branch and clear full security evidence matching both revisions. Drafts and outstanding review requirements stay out. It is a manual review cue. The dashboard cannot merge or approve PRs.
+- **Recently merged** looks for PNG, JPEG, GIF, WebP or MP4 files in `docs/proof/` among the first 100 changed paths. It fetches matching media at the merge commit through `gh`, up to 16 MiB. The GitHub link is available even without media.
+
+Each repository query stops after 600 PRs per state ordered by update time. Partial results and inaccessible repositories show a warning. Local evidence is limited to the most recent 500 jobs. Changing a base or head revision invalidates previous security evidence.
 
 ### TUI keys
 
@@ -63,11 +77,28 @@ The dashboard shows health and what the daemon is doing up top, and your recent 
 | `l` | Switch between reviews and the daemon log |
 | `r` / `a` / `i` | Repos, agent, install as a service |
 | `c` | Turn conflict auto-fix on or off |
+| `s` | Cycle security checks through off, builtin and full |
 | `q` | Quit |
 
 <img width="1502" alt="prwatch TUI" src="https://github.com/user-attachments/assets/4c1b8abc-f259-4fc9-955a-3e49e5c229df" />
 
-Only PRs opened **after** you start watching a repo are reviewed — no backlog spam. Each PR is reviewed when it opens, then **re-reviewed after each push**, covering only the new commits (turn off with `"reReviewOnPush": false`). Every comment carries hidden `<!-- prwatch -->` and `<!-- prwatch head=SHA -->` markers, so running twice can't post a second review of the same commit. prwatch's own conflict-resolution merges never trigger a re-review.
+Only PRs opened **after** you start watching a repo are reviewed — no backlog spam. Each PR is reviewed when it opens, then **re-reviewed after each push**, covering only the new commits (turn off with `"reReviewOnPush": false`). Every comment carries hidden `<!-- prwatch -->` and `<!-- prwatch head=SHA -->` markers, so running twice can't post a second review of the same commit. With security off, prwatch skips its own conflict-resolution commits. With security enabled and re-review on push active, it checks them on the next poll.
+
+## Security review
+
+Press **s** in the terminal UI or set `security` in `~/.prwatch/config.json`. The daemon reads the setting on its next poll. It applies to new review jobs. Changing modes does not rescan old reviews.
+
+| Mode | Coverage |
+|---|---|
+| `off` | Default. Keeps the original review workflow. |
+| `builtin` | Checks the full PR diff for possible secrets, unsafe workflow settings, dependency and agent configuration changes, and risky code patterns. No extra model call. |
+| `full` | Adds Gitleaks, Semgrep and OSV-Scanner for applicable files, plus a separate security review with the selected agent. Install the scanner binaries on the daemon's PATH. Semgrep uses `p/default`. External scanners may need network access. |
+
+PRWatch runs the internal SecurityWatch module in the existing review job. It uses the same checkout and posts a single summary. The security section lists findings, scanner coverage, and the reviewed revision. It checks the full diff on every re-review, even when the general reviewer sees only new commits.
+
+**Block** means critical or high findings. **Needs fixes** means medium findings. **Incomplete** (PARTIAL in the TUI) means the selected checks could not finish, including a missing applicable scanner, an unscanned binary, or an invalid security response. A known blocker takes precedence over incomplete coverage. **Clear** applies only to the selected checks on the recorded revision. Verdicts are advisory. This feature does not merge, enforce branch protection, or grant GitHub permissions.
+
+The full security pass uses Claude with the Read tool or Codex in read-only mode in a temporary directory with the diff. It can use an additional agent call per review. OpenCode lacks an enforced read-only adapter, so the dedicated pass is unavailable and coverage is incomplete. Scanner and security-agent processes receive a reduced environment and still run as your OS user. Use CLI sign-in and run only on a machine and repositories appropriate for your agent permissions. This feature does not sandbox the regular reviewer, chat or conflict resolver.
 
 ## Configuration
 
@@ -82,6 +113,7 @@ Only PRs opened **after** you start watching a repo are reviewed — no backlog 
   "notifications": true,
   "autoResolveConflicts": false,
   "reReviewOnPush": true,
+  "security": "off",
   "profile": "chill"
 }
 ```
@@ -95,6 +127,7 @@ Only PRs opened **after** you start watching a repo are reviewed — no backlog 
 | `autoResolveConflicts` | `false` | Off by default — it pushes commits. See [Auto-resolving merge conflicts](#auto-resolving-merge-conflicts). |
 | `reReviewOnPush` | `true` | After the first review, review again whenever the author pushes, scoped to the commits since the last review. Pushes between polls are batched into one re-review. |
 | `notifications` | `true` | Desktop notification when a review is posted, or when one is abandoned after its retries (macOS `osascript`, Linux `notify-send`; no-op elsewhere). Set to `false` on headless machines. |
+| `security` | `off` | Choose `builtin` or `full` for an independent [security review](#security-review) in the same comment. |
 | `lineComments` | `false` | Also post issues as comments on the changed lines, with one-click **suggested fixes**. The summary comment is unchanged. Comments on lines outside the diff are dropped. |
 | `profile` | `"chill"` | How much the review reports: `quiet` (Critical/Major only), `chill` (the rubric as written), `assertive` (minor issues too). Applies on top of any rubric, including repo overrides. |
 | `chat` | `false` | Answer `@prwatch …` questions in PR comments. See [Chat](#chat). |

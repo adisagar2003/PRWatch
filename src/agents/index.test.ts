@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -125,4 +125,21 @@ describe('agent adapters', () => {
     killActiveProcessGroups();
     await expect(pending).rejects.toThrow(/exited|killed/);
   }, 10_000);
+});
+
+it('limits the dedicated security pass and filters unrelated credentials', async () => {
+  const bin = await writeScript('check-options', 'echo "$@"; echo "$GH_TOKEN"');
+  vi.stubEnv('GH_TOKEN', 'test-only-token');
+  try {
+    const opts = { cwd: tmp, timeoutMs: 2000, prompt: 'audit', security: true };
+    for (const name of ['claude','codex'] as const) {
+      const agent = makeAgent(name, bin, () => ['normal']);
+      const out = await agent.review(opts);
+      expect(out).toContain(name === 'claude' ? '--tools=Read' : '--sandbox read-only');
+      expect(out).not.toContain('test-only-token');
+      expect(() => agent.review({ ...opts, write: true })).toThrow(/read-only/);
+    }
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
