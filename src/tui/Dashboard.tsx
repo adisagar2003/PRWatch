@@ -126,6 +126,9 @@ function StatusBox({ config, data, width, height, now }: {
     dot(a === null || a === 'unknown' ? null : a === 'ok'),
     { text: ` ${config.agent}`, color: theme.text },
     sep,
+    { text: 'security ', color: theme.dim },
+    { text: config.security, color: config.security === 'off' ? theme.dim : theme.text },
+    sep,
     { text: 'conflict auto-fix ', color: theme.dim },
     { text: config.autoResolveConflicts ? 'on' : 'off', color: config.autoResolveConflicts ? theme.ok : theme.dim },
   ];
@@ -174,7 +177,14 @@ const BADGE: Record<string, Seg> = {
   resolved: { text: ' FIXED  ', color: theme.ok, bold: true },
   failed: { text: ' FAIL   ', color: theme.bad, bold: true },
 };
+const SECURITY_BADGE: Record<string, Seg> = {
+  block: { text: ' BLOCK  ', color: theme.bad, bold: true },
+  'needs-fixes': { text: ' FIXES  ', color: theme.warn, bold: true },
+  incomplete: { text: ' PARTIAL', color: theme.warn, bold: true },
+  clear: { text: ' CLEAR  ', color: theme.ok, bold: true },
+};
 const badgeFor = (r: ReviewRecord): Seg =>
+  r.outcome === 'posted' && r.security ? SECURITY_BADGE[r.security.verdict] ?? BADGE.failed :
   r.outcome === 'posted' && r.rereview ? BADGE.rereview : BADGE[r.outcome] ?? BADGE.failed;
 
 function ReviewsBox({ data, selected, width, height, now }: {

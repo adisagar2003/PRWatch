@@ -1,3 +1,4 @@
+import type { SecurityEvidence } from '../security/types.js';
 import { ensureDirs, cacheDir } from '../paths.js';
 import { loadConfig, type Config } from '../config.js';
 import {
@@ -53,14 +54,17 @@ export async function tick(deps: TickDeps): Promise<void> {
       // ponytail: a re-review failing MAX_ATTEMPTS times marks the PR failed for good, same
       // as a first review. Per-head failure counters (like conflictAttempts) if that bites.
       let reviewedHead = pr.headSha;
+      let security: SecurityEvidence | undefined;
       const onReviewedHead = (sha: string) => { reviewedHead = sha; };
       const rereview = sinceSha !== undefined;
       const started = await startJob(deps, repo, pr, 'review', rereview);
       const result = await runReviewJob(
         { forge, agent, cacheRoot, timeoutMs, log, onReviewedHead, profile: config.profile,
-          lineComments: config.lineComments }, repo, pr, sinceSha,
+          lineComments: config.lineComments, security: config.security,
+          onSecurity: (result) => { security = result; } }, repo, pr, sinceSha,
       );
-      finishJob(deps, repo, pr, 'review', rereview, started, result === 'skipped-existing' || result === 'skipped-closed' ? 'skipped' : result);
+      const outcome = result === 'skipped-existing' || result === 'skipped-closed' ? 'skipped' : result;
+      finishJob(deps, repo, pr, 'review', rereview, started, outcome, security);
       if (result === 'failed') {
         recordFailure(rs, pr.number);
         // Only once we've given up — retries would otherwise notify MAX_ATTEMPTS times.
@@ -69,7 +73,10 @@ export async function tick(deps: TickDeps): Promise<void> {
         }
       } else {
         recordReviewed(rs, pr.number, reviewedHead);
-        if (result === 'posted') announce(`posted review for ${repo}#${pr.number} · ${pr.title}`);
+        if (result === 'posted') {
+          const status = security ? ' · security ' + security.verdict : '';
+          announce(`posted review for ${repo}#${pr.number}${status} · ${pr.title}`);
+        }
       }
       await saveState(state);
     }
@@ -79,7 +86,11 @@ export async function tick(deps: TickDeps): Promise<void> {
     if (!config.autoResolveConflicts) continue;
     pruneConflictAttempts(rs, prs);
     for (const pr of prsNeedingConflictCheck(prs, rs)) {
-      const onPushed = (before: string, after: string) => markOwnPush(rs, pr.number, before, after);
+      const onPushed = (before: string, after: string) => {
+        // A conflict resolution is new code. With security enabled, let the next
+        // poll review that revision instead of advancing the old review marker.
+        if (config.security === 'off') markOwnPush(rs, pr.number, before, after);
+      };
       const started = await startJob(deps, repo, pr, 'conflict', false);
       const result = await runConflictJob(
         { forge, agent, cacheRoot, timeoutMs, log, onPushed }, repo, pr,
@@ -111,13 +122,13 @@ async function startJob(deps: TickDeps, repo: string, pr: PR, kind: 'review' | '
 
 function finishJob(
   deps: TickDeps, repo: string, pr: PR, kind: 'review' | 'conflict', rereview: boolean,
-  started: Date, outcome: 'posted' | 'failed' | 'skipped' | 'resolved',
+  started: Date, outcome: 'posted' | 'failed' | 'skipped' | 'resolved', security?: SecurityEvidence,
 ): void {
   const at = deps.now();
   deps.state.active = null;
   recordHistory(deps.state, {
     repo, pr: pr.number, title: pr.title, author: pr.author, fromFork: pr.fromFork, kind,
-    at: at.toISOString(), durationMs: at.getTime() - started.getTime(), outcome, rereview,
+    at: at.toISOString(), durationMs: at.getTime() - started.getTime(), outcome, rereview, security,
   });
 }
 

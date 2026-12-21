@@ -263,3 +263,77 @@ describe('tick conflict resolution', () => {
     });
   });
 });
+
+describe('security in the review job', () => {
+  const fresh = (): State => ({ lastTickAt: null, repos: {} });
+  function setup() {
+    const pr = { ...mkPr(7, '2026-07-22T00:00:00Z'), baseSha: 'base1' };
+    const forge = fakeForge([pr]);
+    forge.getDiff = vi.fn(async () =>
+      'diff --git a/key b/key\n--- a/key\n+++ b/key\n@@ -0,0 +1 @@\n+-----BEGIN PRIVATE KEY-----\n');
+    const clone = vi.spyOn(forge, 'clone');
+    return { pr, forge, clone, deps: makeDeps(forge, okAgent, fresh(), { security: 'builtin' }) };
+  }
+  it('runs once on the cloned head and publishes a single comment with an independent verdict', async () => {
+    const { forge, clone, deps } = setup();
+    await tick(deps);
+    await tick(deps);
+    expect(clone).toHaveBeenCalledTimes(1);
+    expect(forge.getDiff).toHaveBeenCalledWith('a/b', 'base1', 'sha1');
+    expect(forge.postComment).toHaveBeenCalledTimes(1);
+    const body = vi.mocked(forge.postComment).mock.calls[0][2];
+    expect(body).toContain(LONG_REVIEW.trim());
+    expect(body).toContain('Security: Block');
+    expect(body).not.toContain('BEGIN PRIVATE KEY');
+    expect(deps.state.history?.[0].security).toMatchObject({
+      headSha: 'sha1', baseSha: 'base1', verdict: 'block', ran: ['builtin'], counts: { critical: 1 },
+    });
+    expect(await fs.readdir(deps.cacheRoot)).toEqual([]);
+  });
+  it('checks the full diff again after a push, even for an incremental review', async () => {
+    const { pr, forge, deps } = setup();
+    await tick(deps);
+    pr.headSha = 'sha2';
+    await tick(deps);
+    expect(forge.getDiff).toHaveBeenLastCalledWith('a/b', 'base1', 'sha2');
+    expect(deps.state.history?.map(r => r.security?.headSha)).toEqual(['sha1','sha2']);
+  });
+  it('never calls a missing diff clear or runs an agent against unprepared content', async () => {
+    const { forge, deps } = setup();
+    forge.getDiff = async () => { throw new Error('private transport detail'); };
+    await tick(deps);
+    expect(forge.postComment).not.toHaveBeenCalled();
+    expect(deps.state.repos['a/b'].retries['7']).toBe(1);
+    expect(await fs.readdir(deps.cacheRoot)).toEqual([]);
+  });
+  it('keeps the existing review path unchanged when off', async () => {
+    const { forge, deps } = setup();
+    deps.config.security = 'off';
+    await tick(deps);
+    expect(forge.getDiff).not.toHaveBeenCalled();
+    expect(deps.state.history?.[0].security).toBeUndefined();
+  });
+});
+
+it('checks a conflict resolution on the next tick with security enabled', async () => {
+  const conflict = await import('./conflict.js');
+  const pr = { ...mkPr(9, '2026-07-22T00:00:00Z'), baseSha: 'base1' };
+  const forge = fakeForge([pr]);
+  forge.getDiff = vi.fn(async () => 'diff --git a/a.ts b/a.ts\n@@ -0,0 +1 @@\n+export const version = 1;\n');
+  const deps = makeDeps(forge, okAgent, { lastTickAt: null, repos: {} }, {
+    security: 'builtin', autoResolveConflicts: true,
+  });
+  const resolve = vi.spyOn(conflict, 'runConflictJob').mockImplementationOnce(async (job) => {
+    job.onPushed?.('sha1', 'merge2');
+    return 'resolved';
+  });
+  try {
+    await tick(deps);
+    pr.headSha = 'merge2';
+    await tick(deps);
+    expect(forge.getDiff).toHaveBeenLastCalledWith('a/b', 'base1', 'merge2');
+    expect(deps.state.history?.at(-1)?.security).toMatchObject({ headSha: 'merge2', verdict: 'clear' });
+  } finally {
+    resolve.mockRestore();
+  }
+});

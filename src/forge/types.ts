@@ -8,6 +8,7 @@ export interface PR {
   headSha: string;
   /** Branch the PR merges into. */
   baseRef: string;
+  baseSha?: string;
   /** PRs from forks can't be pushed to, so conflicts in them can't be fixed. */
   fromFork: boolean;
   author: string;

@@ -16,11 +16,13 @@ export function killActiveProcessGroups(): void {
 export function runCommand(
   bin: string,
   args: string[],
-  opts: { cwd?: string; timeoutMs: number },
+  opts: { cwd?: string; timeoutMs: number; okCodes?: number[]; restricted?: boolean },
 ): Promise<string> {
+  const okCodes = opts.okCodes ?? [0];
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, {
       cwd: opts.cwd,
+      env: opts.restricted ? restrictedEnv() : undefined,
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,
     });
@@ -55,8 +57,18 @@ export function runCommand(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      if (code === 0) resolve(out);
+      if (code !== null && okCodes.includes(code)) resolve(out);
       else reject(new Error(`${bin} exited ${code}: ${err.slice(0, 500)}`));
     });
   });
+}
+
+// Do not forward GitHub, cloud or other unrelated environment credentials to security tools.
+// The CLI still has its normal OS user permissions. This is not an OS sandbox.
+function restrictedEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const key of ['PATH', 'HOME', 'USER', 'TMPDIR', 'LANG', 'LC_ALL', 'TERM', 'XDG_CONFIG_HOME']) {
+    if (process.env[key] !== undefined) env[key] = process.env[key];
+  }
+  return env;
 }

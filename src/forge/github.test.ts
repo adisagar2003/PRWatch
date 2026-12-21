@@ -19,7 +19,7 @@ describe('GitHubForge', () => {
         number: 7, title: 'Fix bug', body: null,
         created_at: '2026-07-21T10:00:00Z',
         head: { ref: 'fix/bug', sha: 'deadbee', repo: { full_name: 'A/B' } }, // case differs from config: still not a fork
-        base: { ref: 'main' }, user: { login: 'adi' },
+        base: { ref: 'main', sha: 'abc123' }, user: { login: 'adi' },
       },
     ]);
     const { exec } = fakeExec({ 'gh api repos/a/b/pulls': apiJson });
@@ -27,7 +27,7 @@ describe('GitHubForge', () => {
     expect(prs).toEqual([
       {
         number: 7, title: 'Fix bug', body: '', createdAt: '2026-07-21T10:00:00Z',
-        headRef: 'fix/bug', headSha: 'deadbee', baseRef: 'main', fromFork: false, author: 'adi',
+        headRef: 'fix/bug', headSha: 'deadbee', baseRef: 'main', baseSha: 'abc123', fromFork: false, author: 'adi',
       },
     ]);
   });
