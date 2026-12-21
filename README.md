@@ -48,9 +48,23 @@ npm install -g prwatch
 
 ```sh
 prw                   # TUI: add repos, pick your agent, check status
+prw dashboard         # open the local browser dashboard
 prw daemon            # start the watcher in the foreground (tmux-friendly)
 prw service install   # optional: run at login via launchd/systemd
 ```
+
+### Local dashboard
+
+Use `prw` and press **r** to choose repositories, then run `prw dashboard`. This separate process reads GitHub through the signed-in `gh` CLI and reads local review history. It works without starting the daemon. The page refreshes roughly once a minute. Press Ctrl+C in the terminal to stop it.
+
+The server listens on a random loopback port. Treat its unique URL as private. Pass `--no-open` to print it without launching a browser. No GitHub token goes to the page.
+
+- **Activity** compares the last 7, 14 or 30 UTC calendar days including today against the preceding window. The line shows daily medians. The headline median uses all eligible merges. Review wait runs from opening to the first submitted non-author review found in the first 20 reviews, including bot reviews. Missing times are excluded. Hover, click or use arrow keys to inspect a date.
+- **Open PR health** filters the board by unresolved CI, unresolved security or high risk. Select a card to inspect its checks and changed paths. Low risk is reserved for small documentation changes. Sensitive paths, more than 500 changed lines or incomplete file coverage raise risk to high.
+- **Ready** requires low risk, passing head CI, a clean merge into the default branch and clear full security evidence matching both revisions. Drafts and outstanding review requirements stay out. It is a manual review cue. The dashboard cannot merge or approve PRs.
+- **Recently merged** looks for PNG, JPEG, GIF, WebP or MP4 files in `docs/proof/` among the first 100 changed paths. It fetches matching media at the merge commit through `gh`, up to 16 MiB. The GitHub link is available even without media.
+
+Each repository query stops after 600 PRs per state ordered by update time. Partial results and inaccessible repositories show a warning. Local evidence is limited to the most recent 500 jobs. Changing a base or head revision invalidates previous security evidence.
 
 ### TUI keys
 
@@ -72,7 +86,7 @@ Only PRs opened **after** you start watching a repo are reviewed — no backlog 
 
 ## Security review
 
-Press **s** in the dashboard or set `security` in `~/.prwatch/config.json`. The daemon reads the setting on its next poll. It applies to new review jobs. Changing modes does not rescan old reviews.
+Press **s** in the terminal UI or set `security` in `~/.prwatch/config.json`. The daemon reads the setting on its next poll. It applies to new review jobs. Changing modes does not rescan old reviews.
 
 | Mode | Coverage |
 |---|---|

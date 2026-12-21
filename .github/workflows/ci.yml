@@ -41,3 +41,15 @@ jobs:
           name: test-report
           path: test-report.junit.xml
           if-no-files-found: error
+
+      - name: Build and exercise the dashboard in Chrome
+        run: |
+          npm run build
+          npm install --prefix "$RUNNER_TEMP/dashboard" --ignore-scripts --no-save playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/dashboard/node_modules" node scripts/dashboard-proof.cjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-proof
+          path: proof/*.png
+          if-no-files-found: error

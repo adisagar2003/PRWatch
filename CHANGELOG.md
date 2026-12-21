@@ -1,0 +1,10 @@
+# PRWatch 1.0.0
+
+The first stable release adds a local dashboard and security reviews to the existing watcher.
+
+- Launch `prw dashboard` to see watched repositories, review delays and recent merges. Use `--no-open` to print the private URL without opening a browser.
+- Filter open pull requests by CI, security and risk. Inspect the files, review status and revision behind a decision. Open a recent merge to see its proof or follow the GitHub link.
+- Press **s** in the terminal UI to choose built-in checks or full SecurityWatch coverage. Full mode adds applicable external scanners and a separate agent pass. Missing checks and stale results stay visible.
+- Run `prw --version` to check the installed version.
+
+Existing config and review history remain compatible. Security checks start off and apply to future reviews. Full mode may use an extra agent call and network access for scanners. The dashboard is read-only. A Ready card still needs a manual merge.
