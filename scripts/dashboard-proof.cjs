@@ -1,7 +1,9 @@
 // Render the packaged page with synthetic data. No GitHub account, tokens or user state.
 const { chromium } = require('playwright-core');
 const assert = require('node:assert/strict');
-const { mkdir } = require('node:fs/promises');
+const { mkdir, mkdtemp, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
 
 const now = Date.UTC(2026, 11, 22, 14);
 const since = (minutes) => new Date(now - minutes * 60000).toISOString();
@@ -56,23 +58,24 @@ const open = [
 }));
 
 async function run() {
+  const home = await mkdtemp(join(tmpdir(), 'prw-browser-proof-'));
+  process.env.PRWATCH_HOME = home;
   const { serve } = await import('../dist/dashboard/server.js');
+  const { loadConfig, saveConfig } = await import('../dist/config.js');
   const { server, url } = await serve(async () => ({
     at: since(0),
     repos,
     merged,
     open,
-    jobs: merged
-      .slice(0, 52)
-      .map((m, i) => ({
-        repo: m.repo,
-        pr: m.number,
-        at: m.merged,
-        outcome: i % 12 ? 'posted' : 'failed',
-        durationMs: 47000,
-      })),
+    jobs: merged.slice(0, 52).map((m, i) => ({
+      repo: m.repo,
+      pr: m.number,
+      at: m.merged,
+      outcome: i % 12 ? 'posted' : 'failed',
+      durationMs: 47000,
+    })),
     warnings: [],
-    mode: 'full',
+    mode: (await loadConfig()).security,
   }));
   let browser;
   try {
@@ -105,13 +108,59 @@ async function run() {
     await page.screenshot({ path: 'proof/mobile.png', fullPage: true });
     await page.locator('.proof').first().click();
     await page.getByText('No preview attached to this merge.').waitFor();
+    await page.getByText('Back to overview').click();
+
+    const settings = page.getByRole('button', { name: 'Settings', exact: true });
+    const coverage = page.getByRole('dialog', { name: 'Settings' });
+    const radio = (name) => coverage.getByRole('radio', { name });
+    const save = coverage.getByRole('button', { name: 'Save changes' });
+    const checked = async (mode) => {
+      await coverage.locator('input[value="' + mode + '"]:enabled:checked').waitFor({ timeout: 5000 });
+    };
+    await settings.click();
+    await checked('off');
+    assert(await save.isDisabled());
+    await radio(/Built-in/).check();
+    await page.screenshot({ path: 'proof/settings-mobile.png' });
+    await coverage.getByRole('button', { name: 'Cancel' }).click();
+    assert.equal((await loadConfig()).security, 'off');
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await page.getByRole('button', { name: 'Security', exact: true }).click();
+    await page.getByRole('button', { name: 'Change coverage' }).click();
+    await checked('off');
+    await radio(/Built-in/).check();
+    await page.screenshot({ path: 'proof/settings.png' });
+    await save.click();
+    await coverage.waitFor({ state: 'hidden' });
+    assert.equal((await loadConfig()).security, 'builtin');
+    await page.reload();
+    await settings.click();
+    await checked('builtin');
+    await radio(/Full/).check();
+    await save.click();
+    await coverage.waitFor({ state: 'hidden' });
+    assert.equal((await loadConfig()).security, 'full');
+    await settings.click();
+    await checked('full');
+    await radio(/^Off/).check();
+    await saveConfig({ ...(await loadConfig()), security: 'builtin' });
+    await save.click();
+    await coverage.getByText(/Coverage changed elsewhere/).waitFor({ timeout: 5000 });
+    assert.equal((await loadConfig()).security, 'builtin');
+    await coverage.getByRole('button', { name: 'Reload' }).click();
+    await checked('builtin');
+    await radio(/^Off/).check();
+    await save.click();
+    await coverage.waitFor({ state: 'hidden' });
+    assert.equal((await loadConfig()).security, 'off');
     assert.deepEqual(errors, []);
     console.log(
-      'Dashboard proof passed: local access, charts, ranges, metric, filters, details and merged items.',
+      'Dashboard proof passed: local access, charts, ranges, metric, filters, details, merged items and SecurityWatch settings.',
     );
   } finally {
     await browser?.close();
     server.close();
+    await rm(home, { recursive: true, force: true });
   }
 }
 run().catch((error) => {

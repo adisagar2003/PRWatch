@@ -193,3 +193,18 @@ it('cycles security modes and shows a security block in the review history', asy
     expect(JSON.parse(await fs.readFile(path.join(tmp, 'config.json'), 'utf8')).security).toBe(mode);
   }
 });
+
+it('keeps dashboard security changes when the terminal updates another setting', async () => {
+  await seed();
+  const { stdin, unmount } = app();
+  await settle();
+  const file = path.join(tmp, 'config.json');
+  await fs.writeFile(file, JSON.stringify({ ...DEFAULT_CONFIG, security: 'builtin', repos: ['a/b'] }));
+  stdin.write('c');
+  await settle(100);
+  expect(JSON.parse(await fs.readFile(file, 'utf8'))).toMatchObject({ security: 'builtin', autoResolveConflicts: true });
+  stdin.write('s');
+  await settle(100);
+  expect(JSON.parse(await fs.readFile(file, 'utf8')).security).toBe('full');
+  unmount();
+});

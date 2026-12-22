@@ -3,12 +3,14 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { readProof, snapshot, type Snapshot } from './github.js';
+import { settings } from './settings.js';
 import { openUrl } from '../tui/open.js';
 
 const assets = new Map([
   ['index.html', 'text/html'],
   ['style.css', 'text/css'],
   ['app.js', 'text/javascript'],
+  ['settings.js', 'text/javascript'],
   ['stats.js', 'text/javascript'],
 ]);
 
@@ -22,13 +24,14 @@ export function route(
 ): string | null {
   const prefix = '/' + session + '/';
   if (
-    method !== 'GET' ||
     host !== '127.0.0.1:' + port ||
     !path.startsWith(prefix) ||
     (site && site !== 'none' && site !== 'same-origin')
   )
     return null;
   const key = path.slice(prefix.length) || 'index.html';
+  if (key === 'settings' && (method === 'POST' || method === 'GET')) return key;
+  if (method !== 'GET') return null;
   return assets.has(key) || key === 'api' || /^proof\/[a-f0-9]{40}\/\d+$/.test(key) ? key : null;
 }
 
@@ -39,16 +42,23 @@ export async function serve(load = snapshot, proof = readProof) {
   let expires = 0;
   async function refresh() {
     if (latest && Date.now() < expires) return latest;
-    pending ??= load()
-      .then((data) => {
+    if (pending) return pending;
+    const request = pending = load();
+    try {
+      const data = await request;
+      if (pending === request) {
         latest = data;
         expires = Date.now() + 60_000;
-        return data;
-      })
-      .finally(() => {
-        pending = undefined;
-      });
-    return pending;
+      }
+      return data;
+    } finally {
+      if (pending === request) pending = undefined;
+    }
+  }
+
+  function invalidate() {
+    expires = 0;
+    pending = undefined;
   }
 
   const server = createServer(async (req, res) => {
@@ -79,6 +89,10 @@ export async function serve(load = snapshot, proof = readProof) {
       session,
     );
     try {
+      if (key === 'settings') {
+        await settings(req, res, invalidate);
+        return;
+      }
       if (key === 'api') {
         const data = await refresh();
         res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(data));
@@ -100,7 +114,7 @@ export async function serve(load = snapshot, proof = readProof) {
       }
       res.writeHead(404).end();
     } catch {
-      res.writeHead(502).end('Unable to read local dashboard data.');
+      res.writeHead(502).end('Unable to access local PRWatch data.');
     }
   });
   server.listen(0, '127.0.0.1');

@@ -376,3 +376,40 @@ html{color-scheme:dark;background:#101115}
  #pw-overview .pw .stat{gap:6px;padding:10px}
  #pw-overview .pw .nav .seg button{padding:5px 8px}
 }
+
+/* SecurityWatch settings share the dashboard palette and use native dialog focus handling. */
+#pw-overview .pw .security-bar{padding:14px 16px;background:var(--paper);border:1px solid var(--rule);border-radius:var(--radius)}
+#pw-overview .pw .footer button:hover{color:var(--key)}
+#pw-overview dialog.pw.settings{position:fixed;width:min(474px,calc(100vw - 28px));box-sizing:border-box;max-height:calc(100dvh - 28px);padding:0;margin:auto;overflow:auto;background:var(--paper);border:1px solid #393c49;border-radius:15px;box-shadow:0 16px 64px #0007}
+#pw-overview .settings::backdrop{background:#05060bb0;backdrop-filter:blur(4px)}
+#pw-overview .settings header,#pw-overview .settings footer{padding:15px 22px}
+#pw-overview .settings header{border-bottom:1px solid var(--rule)}
+#pw-overview .settings header h2{font-size:17px;font-weight:600;letter-spacing:-.36px}
+#pw-overview .settings header button{font-size:24px;color:var(--soft);width:30px;text-align:center;border-radius:6px;line-height:30px}
+#pw-overview .settings header button:hover{background:var(--hover);color:var(--fg)}
+#pw-overview .settings .settings-body{padding:20px 22px}
+#pw-overview .settings .shield{width:19px;height:19px;color:var(--key)}
+#pw-overview .settings h3{font-size:16px;font-weight:600;letter-spacing:-.25px}
+#pw-overview .settings p{font-size:13px;line-height:1.5;margin-top:6px}
+#pw-overview .settings fieldset{padding:0;border:0;margin:17px 0 12px;display:grid;gap:8px}
+#pw-overview .settings fieldset label{display:flex;gap:11px;padding:13px 14px;border:1px solid #363943;border-radius:10px;background:#141519;cursor:pointer}
+#pw-overview .settings label:hover{border-color:#666b84}
+#pw-overview .settings label:has(:checked){border-color:var(--p0);background:var(--wash)}
+#pw-overview .settings label:has(:focus-visible){outline:2px solid var(--key);outline-offset:2px}
+#pw-overview .settings input{accent-color:var(--key);margin:2px 0 0;width:16px;height:16px;flex:none}
+#pw-overview .settings label b{font-size:14px}
+#pw-overview .settings label small{display:block;margin-top:3px;color:#b8bbc9;font-size:12.5px;line-height:1.45}
+#pw-overview .settings .guidance{font-size:12px}
+#pw-overview .settings footer{border-top:1px solid var(--rule);justify-content:flex-end}
+#pw-overview .settings .softbutton{padding:8px 14px;font-size:13px;min-height:36px}
+#pw-overview .settings .primary{background:#a6a9ff;border-color:#a6a9ff;color:#101115;font-weight:600}
+#pw-overview .settings .primary:hover{background:#bcbfff}
+#pw-overview .settings button:disabled{opacity:.47;cursor:default}
+#pw-overview #saved{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);width:max-content;max-width:84vw;background:#232837;color:#e8e9ff;border:1px solid #535884;padding:11px 17px;border-radius:10px;box-shadow:0 4px 20px #0006;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+@media(max-width:520px){
+ #pw-overview .settings .settings-body,#pw-overview .settings header,#pw-overview .settings footer{padding:13px 15px}
+ #pw-overview .settings fieldset label{padding:11px}
+ #pw-overview .settings .softbutton{padding:8px 10px;min-height:40px}
+ #pw-overview .pw .rail{gap:2px;padding-inline:9px}
+ #pw-overview .pw .rail .navitem{padding:6px;min-height:37px}
+}

@@ -1,3 +1,9 @@
+# PRWatch 1.1.0
+
+Choose **Settings → SecurityWatch** in the dashboard to turn security checks on or off. You can also open the panel from **Security → Change coverage**. Choose Off, Built-in or Full and save. The watcher applies the change on its next poll across all watched repositories. Existing reviews stay unchanged.
+
+The panel detects changes made in another window before saving. PRWatch keeps your existing mode on upgrade and requires no new GitHub permissions.
+
 # PRWatch 1.0.0
 
 The first stable release adds a local dashboard and security reviews to the existing watcher.

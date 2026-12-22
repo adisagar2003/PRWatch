@@ -59,6 +59,7 @@ Use `prw` and press **r** to choose repositories, then run `prw dashboard`. This
 
 The server listens on a random loopback port. Treat its unique URL as private. Pass `--no-open` to print it without launching a browser. No GitHub token goes to the page.
 
+- **Settings → SecurityWatch** controls coverage for future reviews across all watched repositories. Select **Built-in** or **Full** and click **Save changes**. Choose **Off** to disable it. You can also open the same panel from **Security → Change coverage**. The dashboard can change only this local setting. It cannot approve or merge pull requests.
 - **Activity** compares the last 7, 14 or 30 UTC calendar days including today against the preceding window. The line shows daily medians. The headline median uses all eligible merges. Review wait runs from opening to the first submitted non-author review found in the first 20 reviews, including bot reviews. Missing times are excluded. Hover, click or use arrow keys to inspect a date.
 - **Open PR health** filters the board by unresolved CI, unresolved security or high risk. Select a card to inspect its checks and changed paths. Low risk is reserved for small documentation changes. Sensitive paths, more than 500 changed lines or incomplete file coverage raise risk to high.
 - **Ready** requires low risk, passing head CI, a clean merge into the default branch and clear full security evidence matching both revisions. Drafts and outstanding review requirements stay out. It is a manual review cue. The dashboard cannot merge or approve PRs.
@@ -86,7 +87,7 @@ Only PRs opened **after** you start watching a repo are reviewed — no backlog 
 
 ## Security review
 
-Press **s** in the terminal UI or set `security` in `~/.prwatch/config.json`. The daemon reads the setting on its next poll. It applies to new review jobs. Changing modes does not rescan old reviews.
+Open **Settings → SecurityWatch** on the local dashboard, press **s** in the terminal UI or set `security` in `~/.prwatch/config.json`. The daemon reads the setting on its next poll. It applies to new review jobs. Changing modes does not rescan old reviews.
 
 | Mode | Coverage |
 |---|---|

@@ -1,3 +1,4 @@
+import { openSettings, settingsOpen, modeNames } from './settings.js';
 import { period } from './stats.js';
 
 const el = document.getElementById('pw-progress');
@@ -25,6 +26,8 @@ const age = (at) => {
       : Math.floor(minutes / 1440) + 'd';
 };
 const icons = {
+  settings:
+    'M3 6h7m4 0h7M3 12h2m4 0h12M3 18h11m4 0h3M10 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M5 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M14 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   chart: 'M3 3v18h18M8 16v-5M13 16V5M18 16V8',
   jobs: 'M3 4h18v6H3zM3 14h18v6H3z',
   'git-pull-request':
@@ -198,7 +201,13 @@ function sidebar() {
         ),
       )
       .join('') +
-    '<div class="local dim"><span class="dot green"></span> Local · Read only</div></nav>'
+    btn(
+      'settings',
+      ic('settings') + '<span>Settings</span>',
+      'navitem',
+      label('Settings') + ' aria-haspopup="dialog"',
+    ) +
+    '<div class="local dim"><span class="dot green"></span> Local dashboard</div></nav>'
   );
 }
 function summary(name, value, note, values = []) {
@@ -264,9 +273,13 @@ function overview() {
   if (s.section === 3) return '<div class="activity">' + jobList() + '</div>';
   if (s.section === 4)
     return (
-      '<div class="activity"><p class="notice">SecurityWatch · ' +
-      esc(data.mode) +
-      ' · Press s in the terminal UI to change coverage for future reviews.</p>' +
+      '<div class="activity"><div class="row between security-bar"><span class="line">' +
+      ic('shield', 'key') +
+      '<strong>SecurityWatch</strong><span class="count">' +
+      modeNames[data.mode] +
+      '</span></span>' +
+      btn('settings', ic('settings') + 'Change coverage', 'softbutton', 'aria-haspopup="dialog"') +
+      '</div>' +
       health() +
       '</div>' +
       board()
@@ -878,23 +891,39 @@ function draw() {
     header() +
     warnings +
     content +
-    '<div class="footer"><span class="line">' +
-    ic('shield') +
-    'SecurityWatch · ' +
-    esc(data.mode) +
-    '</span><span>Updated ' +
+    '<div class="footer">' +
+    btn(
+      'settings',
+      ic('shield') + 'SecurityWatch · ' + modeNames[data.mode],
+      'line',
+      'aria-haspopup="dialog"',
+    ) +
+    '<span>Updated ' +
     new Date(data.at).toLocaleTimeString() +
     ' · Refreshes every minute</span></div></div></div>';
   attachPlots();
 }
+let revision = 0;
+function coverageChanged(mode) {
+  // Leave existing review evidence alone. Only the no-evidence labels depend on the setting.
+  revision++;
+  data.mode = mode;
+  for (const pr of data.open) {
+    if (!['Off', 'Missing'].includes(pr.security)) continue;
+    pr.security = mode === 'off' ? 'Off' : 'Missing';
+    if (pr.why.startsWith('Security · ')) pr.why = 'Security · ' + pr.security.toLowerCase();
+  }
+  draw();
+}
 async function refresh() {
-  if (fetching || s.selected) return;
+  if (fetching || s.selected || settingsOpen()) return;
+  const started = revision;
   fetching = true;
   try {
     const response = await fetch('api');
     if (!response.ok) throw new Error();
     const next = await response.json();
-    if (s.selected) return;
+    if (s.selected || started !== revision || settingsOpen()) return;
     data = next;
     if (!data.repos.includes(s.repo)) s.repo = '';
     error = '';
@@ -905,7 +934,7 @@ async function refresh() {
   } finally {
     fetching = false;
   }
-  if (!s.selected) draw();
+  if (!s.selected && started === revision && !settingsOpen()) draw();
 }
 el.addEventListener(
   'error',
@@ -930,6 +959,7 @@ el.addEventListener('click', (e) => {
   const key = t.dataset.do;
   const [action, arg] = key.split(':'),
     value = Number(arg);
+  if (action === 'settings') return openSettings(coverageChanged);
   if (action === 'refresh') {
     s.selected = null;
     return refresh();
