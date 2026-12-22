@@ -59,7 +59,7 @@ it('compares UTC calendar windows with empty days and excludes missing review ti
   expect(period(rows, at, 7, 7, true, [item.repo])).toMatchObject({ total: 1, med: null });
   expect(period(rows, at, 7, 0, false, [item.repo]).med).toBe(120);
 });
-it('restricts the dashboard to its own host, session, GET and known resources', () => {
+it('restricts the dashboard to its own host, session and known resources', () => {
   const allow = (path: string, method = 'GET', host = '127.0.0.1:45', site = 'same-origin') =>
     route(method, host, site, path, 45, 'secret');
   expect(allow('/secret/')).toBe('index.html');

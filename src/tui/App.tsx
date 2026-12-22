@@ -7,7 +7,7 @@ import { Dashboard, useDaemonData, reviewsOf } from './Dashboard.js';
 import { BBox, Keys, theme, useNow, useTerminalSize } from './btop.js';
 import { prUrl } from './data.js';
 import { openUrl } from './open.js';
-import { saveConfig, type Config, type AgentName } from '../config.js';
+import { updateConfig, type Config, type AgentName } from '../config.js';
 import { detectInstalledAgents } from '../agents/index.js';
 
 type Screen = 'dashboard' | 'repos' | 'repos-add' | 'agent' | 'service';
@@ -34,10 +34,17 @@ export function App({
   const list = reviewsOf(data);
   const empty = config.repos.length === 0 && list.length === 0;
 
-  const update = (p: Partial<Config>) => {
-    const next = { ...config, ...p };
-    setConfig(next);
-    saveConfig(next).catch((e) => setMessage(`could not save config: ${(e as Error).message}`));
+  const update = (
+    patch: Partial<Config> | ((latest: Config) => Partial<Config>),
+    messageFor?: (saved: Config) => string,
+  ) => {
+    updateConfig(latest => typeof patch === 'function' ? patch(latest) : patch)
+      .then(next => {
+        if (!next) return;
+        setConfig(next);
+        if (messageFor) setMessage(messageFor(next));
+      })
+      .catch((e) => setMessage(`could not save config: ${(e as Error).message}`));
   };
 
   useInput((input, key) => {
@@ -59,13 +66,13 @@ export function App({
     else if (input === 'r') setScreen('repos');
     else if (input === 'a') setScreen('agent');
     else if (input === 's') {
-      const security = config.security === 'off' ? 'builtin' : config.security === 'builtin' ? 'full' : 'off';
-      update({ security });
-      setMessage(`security ${security}`);
+      update(({ security }) => ({
+        security: security === 'off' ? 'builtin' : security === 'builtin' ? 'full' : 'off',
+      }), next => `security ${next.security}`);
     }
     else if (input === 'c') {
-      update({ autoResolveConflicts: !config.autoResolveConflicts });
-      setMessage(`conflict auto-fix ${config.autoResolveConflicts ? 'off' : 'on'}`);
+      update(latest => ({ autoResolveConflicts: !latest.autoResolveConflicts }),
+        next => `conflict auto-fix ${next.autoResolveConflicts ? 'on' : 'off'}`);
     }
     else if (input === 'i') setScreen('service');
     else if (input === 'q') exit();

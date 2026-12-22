@@ -120,10 +120,36 @@ export async function loadConfig(): Promise<Config> {
   }
 }
 
-export async function saveConfig(c: Config): Promise<void> {
+// Share the same exclusive write across the terminal and all local dashboards.
+// Read inside the lock so editing a single field never replays a stale config.
+export async function updateConfig(
+  change: (current: Config) => Partial<Config> | null,
+): Promise<Config | null> {
   await fs.mkdir(prwatchHome(), { recursive: true });
   const target = configPath();
-  const tmp = `${target}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(c, null, 2) + '\n');
-  await fs.rename(tmp, target);
+  const tmp = target + '.tmp';
+  const file = await fs.open(tmp, 'wx', 0o600);
+  let committed = false;
+  try {
+    let next: Config;
+    try {
+      const current = await loadConfig();
+      const patch = change(current);
+      if (patch === null) return null;
+      next = validateConfig({ ...current, ...patch });
+      await file.writeFile(JSON.stringify(next, null, 2) + '\n');
+    } finally {
+      await file.close();
+    }
+    await fs.rename(tmp, target);
+    committed = true;
+    return next;
+  } finally {
+    // Never unlink a new writer's temp file after a successful rename.
+    if (!committed) await fs.rm(tmp, { force: true });
+  }
+}
+
+export async function saveConfig(c: Config): Promise<void> {
+  await updateConfig(() => c);
 }

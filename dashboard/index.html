@@ -12,6 +12,43 @@
     <div id="pw-progress" class="pw flow" aria-label="PRWatch dashboard">
       <div class="empty" role="status">Loading watched repositories…</div>
     </div>
+    <dialog id="settings" class="pw settings" aria-labelledby="settings-title">
+      <form id="coverage">
+        <header class="line between">
+          <h2 id="settings-title">Settings</h2>
+          <button type="button" aria-label="Close settings" data-dismiss>×</button>
+        </header>
+        <div class="settings-body">
+          <div class="line">
+            <svg class="shield" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2l9 4v5q0 7-9 11-9-4-9-11V6zM8 12l3 3 5-6"/></svg>
+            <h3>SecurityWatch</h3>
+          </div>
+          <p class="dim" id="scope">Choose the checks for future reviews across all watched repositories.</p>
+          <fieldset disabled aria-label="SecurityWatch coverage" aria-describedby="scope">
+            <label>
+              <input type="radio" name="security" value="off">
+              <span><b>Off</b><small>Run the standard code review without security checks.</small></span>
+            </label>
+            <label>
+              <input type="radio" name="security" value="builtin">
+              <span><b>Built-in</b><small>Check the diff for exposed secrets, risky code and configuration changes. No extra tools or agent calls.</small></span>
+            </label>
+            <label>
+              <input type="radio" name="security" value="full">
+              <span><b>Full</b><small>Add a separate agent review and applicable Gitleaks, Semgrep and OSV-Scanner checks. Scanners may use the network.</small></span>
+            </label>
+          </fieldset>
+          <p class="dim guidance" id="guidance"></p>
+          <p class="rose" role="alert" id="settings-error" hidden></p>
+        </div>
+        <footer class="row">
+          <button type="button" class="softbutton" data-retry hidden>Reload</button>
+          <button type="button" class="softbutton push" data-dismiss>Cancel</button>
+          <button type="submit" class="softbutton primary" disabled>Save changes</button>
+        </footer>
+      </form>
+    </dialog>
+    <div id="saved" role="status" hidden></div>
   </main>
 </body>
 </html>
