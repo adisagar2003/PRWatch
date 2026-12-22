@@ -149,7 +149,8 @@ export async function readProof(pr: Snapshot['merged'][number]) {
     [
       'api',
       '-H',
-      'Accept: application/vnd.github.raw+json',
+      // gh may try to parse binary images as JSON when the media type ends in +json.
+      'Accept: application/vnd.github.raw',
       'repos/' + pr.repo + '/contents/' + pr.preview + '?ref=' + pr.head,
     ],
     { encoding: 'buffer', timeout: 25_000, maxBuffer: 16 * 1024 * 1024 },
