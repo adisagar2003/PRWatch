@@ -5,7 +5,15 @@ const [, , cmd, sub] = process.argv;
 
 if (cmd === 'dashboard') {
   const { dashboard } = await import('./dashboard/server.js');
-  await dashboard(sub !== '--no-open');
+  const { prepareDashboard } = await import('./dashboard/options.js');
+  try {
+    const { open, security } = await prepareDashboard(process.argv.slice(3));
+    if (security) console.log('SecurityWatch saved for future reviews · ' + security);
+    await dashboard(open);
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exitCode = 1;
+  }
 } else if (cmd === '--version' || cmd === '-v') {
   const { readFile } = await import('node:fs/promises');
   console.log(JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version);

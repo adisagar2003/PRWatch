@@ -24,6 +24,7 @@
             <h3>SecurityWatch</h3>
           </div>
           <p class="dim" id="scope">Choose the checks for future reviews across all watched repositories.</p>
+          <p id="read-only" class="amber" role="status" hidden></p>
           <fieldset disabled aria-label="SecurityWatch coverage" aria-describedby="scope">
             <label>
               <input type="radio" name="security" value="off">
@@ -39,11 +40,16 @@
             </label>
           </fieldset>
           <p class="dim guidance" id="guidance"></p>
+          <div id="recovery" hidden>
+            <p>To save this choice, run the command in a terminal with write access to the same PRWatch configuration. Requires PRWatch 1.1.1 or later.</p>
+            <code></code>
+          </div>
           <p class="rose" role="alert" id="settings-error" hidden></p>
         </div>
         <footer class="row">
           <button type="button" class="softbutton" data-retry hidden>Reload</button>
           <button type="button" class="softbutton push" data-dismiss>Cancel</button>
+          <button type="button" class="softbutton primary" data-copy hidden>Copy command</button>
           <button type="submit" class="softbutton primary" disabled>Save changes</button>
         </footer>
       </form>

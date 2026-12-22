@@ -1,3 +1,7 @@
+# PRWatch 1.1.1
+
+SecurityWatch now identifies read-only sessions before you save. The panel shows the saved mode, distinguishes a busy configuration from a permission failure and offers a command for a writable terminal. Run `prw dashboard --security full` to save Full and open the dashboard. Existing settings stay unchanged unless you explicitly select a mode.
+
 # PRWatch 1.1.0
 
 Choose **Settings → SecurityWatch** in the dashboard to turn security checks on or off. You can also open the panel from **Security → Change coverage**. Choose Off, Built-in or Full and save. The watcher applies the change on its next poll across all watched repositories. Existing reviews stay unchanged.
