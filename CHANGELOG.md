@@ -4,6 +4,8 @@ Choose **Settings → SecurityWatch** in the dashboard to turn security checks o
 
 The panel detects changes made in another window before saving. PRWatch keeps your existing mode on upgrade and requires no new GitHub permissions.
 
+The dashboard now requests binary media directly so GitHub CLI can load screenshots from merged PRs.
+
 # PRWatch 1.0.0
 
 The first stable release adds a local dashboard and security reviews to the existing watcher.
