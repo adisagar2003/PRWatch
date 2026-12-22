@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import fs, { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_CONFIG, loadConfig, saveConfig } from '../config.js';
@@ -32,6 +32,7 @@ beforeEach(async () => {
   }));
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   app?.server.close();
   if (original === undefined) delete process.env.PRWATCH_HOME;
   else process.env.PRWATCH_HOME = original;
@@ -46,10 +47,10 @@ function update(body: unknown, headers: Record<string, string> = {}, url = app.u
   });
 }
 
-it('returns only the coverage setting and agent and changes only that mode', async () => {
+it('returns coverage, agent and write availability and changes only that mode', async () => {
   const get = async () => (await fetch(app.url + 'settings')).json();
   const snapshot = async () => (await fetch(app.url + 'api')).json();
-  expect(await get()).toEqual({ security: 'off', agent: 'codex' });
+  expect(await get()).toEqual({ security: 'off', agent: 'codex', readOnly: false });
   expect((await snapshot()).mode).toBe('off');
   for (const [previous, security] of [
     ['off', 'builtin'],
@@ -104,4 +105,31 @@ it('does not overwrite a broken config or leak its contents', async () => {
   expect(response.status).toBeGreaterThanOrEqual(500);
   expect(await response.text()).not.toContain('private data');
   expect(await readFile(file, 'utf8')).toBe('malformed private data');
+});
+
+it('checks the directory before editing without creating any files', async () => {
+  const denied = vi.spyOn(fs, 'access').mockRejectedValueOnce(Object.assign(new Error(dir), { code: 'EPERM' }));
+  const response = await fetch(app.url + 'settings');
+  expect(await response.json()).toEqual({ security: 'off', agent: 'codex', readOnly: true });
+  expect(denied).toHaveBeenCalledWith(dir, expect.any(Number));
+  expect(await fs.readdir(dir)).toEqual(['config.json']);
+  expect((await (await fetch(app.url + 'settings')).json()).readOnly).toBe(false);
+});
+
+it('reports revoked write access without exposing paths or changing the config', async () => {
+  for (const code of ['EPERM', 'EACCES', 'EROFS']) {
+    vi.spyOn(fs, 'open').mockRejectedValueOnce(Object.assign(new Error(dir), { code }));
+    const response = await update({ previous: 'off', security: 'full' });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: 'read_only' });
+    expect(await loadConfig()).toEqual(initial);
+  }
+});
+
+it('distinguishes an in-progress save without deleting the other writer’s file', async () => {
+  const lock = join(dir, 'config.json.tmp');
+  await writeFile(lock, 'other writer');
+  expect((await update({ previous: 'off', security: 'full' })).status).toBe(423);
+  expect(await readFile(lock, 'utf8')).toBe('other writer');
+  expect(await loadConfig()).toEqual(initial);
 });

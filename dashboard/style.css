@@ -400,6 +400,10 @@ html{color-scheme:dark;background:#101115}
 #pw-overview .settings label b{font-size:14px}
 #pw-overview .settings label small{display:block;margin-top:3px;color:#b8bbc9;font-size:12.5px;line-height:1.45}
 #pw-overview .settings .guidance{font-size:12px}
+#pw-overview .settings #read-only{font-weight:550;color:var(--amber)}
+#pw-overview .settings #recovery{padding:10px 12px;margin-top:12px;background:var(--wash);border-radius:8px}
+#pw-overview .settings #recovery p{margin:0;font-size:12px}
+#pw-overview .settings #recovery code{display:block;user-select:all;overflow-wrap:anywhere;margin-top:7px;font:12px/1.5 var(--code);color:var(--key)}
 #pw-overview .settings footer{border-top:1px solid var(--rule);justify-content:flex-end}
 #pw-overview .settings .softbutton{padding:8px 14px;font-size:13px;min-height:36px}
 #pw-overview .settings .primary{background:#a6a9ff;border-color:#a6a9ff;color:#101115;font-weight:600}

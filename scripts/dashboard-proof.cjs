@@ -153,6 +153,28 @@ async function run() {
     await save.click();
     await coverage.waitFor({ state: 'hidden' });
     assert.equal((await loadConfig()).security, 'off');
+    // Simulate a read-only host and a permission change after the panel opens.
+    await page.route('**/settings', (route) =>
+      route.fulfill({ json: { security: 'off', agent: 'claude', readOnly: true } }),
+    );
+    await settings.click();
+    await checked('off');
+    await coverage.getByText('Read-only session. Saved coverage is Off.').waitFor();
+    assert(await save.isHidden());
+    await radio(/Full/).check();
+    await coverage.getByText('prw dashboard --security full', { exact: true }).waitFor();
+    await page.screenshot({ path: 'proof/settings-read-only.png' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: 'proof/settings-read-only-mobile.png' });
+    await page.unroute('**/settings');
+    await coverage.getByRole('button', { name: 'Reload' }).click();
+    await checked('off');
+    await radio(/Built-in/).check();
+    await page.route('**/settings', (route) => route.fulfill({ status: 403, json: { error: 'read_only' } }));
+    await save.click();
+    await coverage.getByText('prw dashboard --security builtin', { exact: true }).waitFor();
+    assert(await save.isHidden());
+    assert.equal((await loadConfig()).security, 'off');
     assert.deepEqual(errors, []);
     console.log(
       'Dashboard proof passed: local access, charts, ranges, metric, filters, details, merged items and SecurityWatch settings.',

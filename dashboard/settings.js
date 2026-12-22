@@ -7,6 +7,10 @@ const dismiss = form.querySelectorAll('[data-dismiss]');
 const retry = form.querySelector('[data-retry]');
 const error = form.querySelector('#settings-error');
 const guidance = form.querySelector('#guidance');
+const readOnly = form.querySelector('#read-only');
+const recovery = form.querySelector('#recovery');
+const command = recovery.querySelector('code');
+const copy = form.querySelector('[data-copy]');
 const toast = document.querySelector('#saved');
 export const settingsOpen = () => dialog.open;
 
@@ -18,7 +22,16 @@ let request;
 
 function selectionChanged() {
   const mode = form.elements.security.value;
-  save.disabled = saving || !current || mode === current.security;
+  const changed = mode !== current.security;
+  save.disabled = saving || current.readOnly || !changed;
+  save.hidden = current.readOnly;
+  readOnly.hidden = retry.hidden = !current.readOnly;
+  recovery.hidden = copy.hidden = !current.readOnly || !changed;
+  if (current.readOnly) {
+    readOnly.textContent = 'Read-only session. Saved coverage is ' + modeNames[current.security] + '.';
+    command.textContent = 'prw dashboard --security ' + mode;
+    copy.textContent = 'Copy command';
+  }
   guidance.textContent =
     mode !== 'full'
       ? 'Existing reviews stay unchanged. The watcher picks up changes on its next poll.'
@@ -38,6 +51,8 @@ function showError(message, reload) {
 async function readSettings() {
   current = null;
   form.reset();
+  save.hidden = false;
+  readOnly.hidden = recovery.hidden = copy.hidden = true;
   choices.disabled = save.disabled = retry.hidden = error.hidden = true;
   guidance.textContent = 'Loading settings…';
   request = new AbortController();
@@ -65,6 +80,15 @@ export function openSettings(changed) {
 
 form.addEventListener('change', selectionChanged);
 retry.addEventListener('click', readSettings);
+copy.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(command.textContent);
+    copy.textContent = 'Copied';
+  } catch {
+    error.textContent = 'Select the command above and copy it manually.';
+    error.hidden = false;
+  }
+});
 for (const button of dismiss) button.addEventListener('click', () => dialog.close());
 dialog.addEventListener('close', () => request?.abort());
 dialog.addEventListener('cancel', (event) => {
@@ -79,19 +103,33 @@ form.addEventListener('submit', async (event) => {
   save.disabled = choices.disabled = error.hidden = true;
   for (const button of dismiss) button.disabled = true;
   save.textContent = 'Saving…';
-  let response;
+  let response, denied;
   try {
     response = await fetch('settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ previous: current.security, security }),
     });
+    if (response.status === 403) {
+      const body = await response.json().catch(() => null);
+      denied = body?.error === 'read_only';
+    }
   } catch {
     // The server may have stopped while settings were open.
   } finally {
     saving = false;
     for (const button of dismiss) button.disabled = false;
     save.textContent = 'Save changes';
+  }
+  if (denied) {
+    current.readOnly = true;
+    choices.disabled = false;
+    selectionChanged();
+    return;
+  }
+  if (response?.status === 423) {
+    showError('Another save is in progress. Try again in a moment.', false);
+    return;
   }
   if (response?.status === 409) {
     showError('Coverage changed elsewhere. Reload the current setting before saving.', true);

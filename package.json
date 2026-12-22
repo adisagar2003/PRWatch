@@ -1,6 +1,6 @@
 {
   "name": "prwatch",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Local daemon that reviews your new GitHub PRs with your own AI agent (claude/codex/opencode). Zero CI cost.",
   "license": "MIT",
   "type": "module",
