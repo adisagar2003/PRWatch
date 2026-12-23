@@ -3,13 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#090910">
+  <meta name="theme-color" content="#ffffff">
   <title>PRWatch — Local GitHub reviews with your coding agent</title>
-  <meta name="description" content="Review GitHub pull requests and follow-up pushes on your machine with Claude Code, Codex or OpenCode. Try a sample review and set up PRWatch.">
+  <meta name="description" content="Review GitHub pull requests and follow-up pushes on your machine with Claude Code, Codex or OpenCode. Watch a review catch a bug, then set up PRWatch.">
   <meta property="og:title" content="PRWatch — Your agent, on PR duty.">
   <meta property="og:description" content="Local pull request reviews with your coding agent. No CI minutes required.">
   <link rel="icon" href="beacon.svg">
-  <link rel="preload" as="font" href="fonts/GeistPixel-Square.woff2" type="font/woff2" crossorigin>
   <link rel="preload" as="font" href="fonts/GeistMono-Regular.woff2" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script defer src="scene.js"></script>
@@ -32,127 +31,96 @@
 <header>
   <nav class="wrap" aria-label="Main">
     <a href="#top" class="brand"><img src="beacon.svg" alt="" width="32" height="32">PRWatch</a>
-    <a href="#how">How it works</a>
+    <a href="#how" id="try">How it works</a>
     <a href="#dashboard">Dashboard</a>
+    <a href="#security">Security</a>
     <a href="#quickstart">Docs</a>
     <a href="https://github.com/adisagar2003/PRWatch" class="github"><svg aria-hidden="true"><use href="#github"/></svg>GitHub <span aria-hidden="true">↗</span></a>
   </nav>
 </header>
 <main id="main">
   <section class="hero" aria-labelledby="headline">
-    <canvas id="coast" role="img" aria-label="An ASCII lighthouse shines over a bay at dusk. Move the pointer or tap to aim the beam."></canvas>
+    <canvas id="coast" role="img" aria-label="An ASCII lighthouse shines over a bay. Move the pointer or tap to aim the beam."></canvas>
     <div class="wrap">
       <div class="intro">
         <h1 id="headline">Your agent,<br><span>on PR duty.</span></h1>
-        <p>Review GitHub pull requests on your machine with Claude Code, Codex, or OpenCode. No CI minutes required.</p>
-        <div class="actions">
-          <button class="cmd primary" type="button" aria-label="Copy npm install -g prwatch"><code>npm install -g prwatch</code><svg aria-hidden="true"><use href="#copy"/></svg></button>
-          <a class="button" id="try" href="#how"><svg aria-hidden="true"><use href="#play"/></svg>Play demo</a>
-        </div>
+        <p>Get local reviews on every GitHub pull request and follow-up push. No CI minutes required.</p>
+        <a class="button primary" href="#quickstart">Get started <svg aria-hidden="true"><use href="#next"/></svg></a>
       </div>
       <div class="scene-controls">
         <span>Move to aim</span><button id="motion" aria-label="Pause scene"><svg aria-hidden="true"><use href="#pause"/><use href="#play"/></svg></button>
       </div>
     </div>
   </section>
+  <div class="tools" aria-label="Supported tools">
+    <span><svg aria-hidden="true"><use href="#github"/></svg>GitHub</span>
+    <span class="claude"><b aria-hidden="true">✳</b> Claude Code</span>
+    <span><svg aria-hidden="true"><use href="#shell"/></svg>Codex</span>
+    <span class="open"><b aria-hidden="true">◧</b>OpenCode</span>
+    <span class="npm">npm</span>
+  </div>
   <section id="how" class="wrap block" aria-labelledby="demo-title">
-    <div class="section-head">
-      <h2 id="demo-title">How it works</h2>
-      <button class="button" id="playback"><svg aria-hidden="true"><use href="#play"/></svg><span>Play demo</span></button>
-    </div>
-    <div class="demo panel" data-step="0">
-      <div class="track" role="group" aria-label="Choose a review step">
-        <button aria-pressed="true"><svg aria-hidden="true"><use href="#pr"/></svg>PR opened</button>
-        <button aria-pressed="false"><svg aria-hidden="true"><use href="#shell"/></svg>Local review</button>
-        <button aria-pressed="false"><svg aria-hidden="true"><use href="#comment"/></svg>Feedback</button>
-        <button aria-pressed="false"><svg aria-hidden="true"><use href="#check"/></svg>Re-review</button>
-      </div>
-      <div class="example">
-        <div class="code-pane">
-          <div class="file-heading"><svg aria-hidden="true"><use href="#pr"/></svg>Make retries configurable <span>#42</span></div>
-          <div class="branch"><span>src/retry.ts</span><span id="revision">f83a012</span></div>
-          <pre class="diff" aria-label="Example code change"><code><span><i>16</i> <b>function</b> retry(opts) {</span>
-<span class="removed"><i>−</i>   <b>const</b> limit = <span id="before">3</span>;</span>
-<span class="added"><i>+</i>   <b>const</b> limit = opts.limit <mark>||</mark> 3;</span>
-<span><i>18</i>   <b>return</b> run(limit);</span>
-<span><i>19</i> }</span></code></pre>
-        </div>
-        <div class="explanation">
-          <div class="kicker"><img alt="" src="beacon.svg" width="19" height="19"> Sample PR <span id="count">01 / 04</span></div>
-          <div aria-live="polite" aria-atomic="true">
-            <div class="stage">
-              <h3>A new pull request</h3>
-              <p>You make the retry limit configurable. On its next poll, PRWatch spots the new PR in a repo you watch.</p>
-            </div>
-            <div class="stage" hidden>
-              <h3>Your agent reads the diff</h3>
-              <p>PRWatch clones the branch into a temporary directory. Your agent checks the change against your review rules.</p>
-            </div>
-            <div class="stage" hidden>
-              <h3>Zero still means three</h3>
-              <p>PRWatch posts a comment on GitHub. The <code>||</code> fallback overrides zero. Use <code>??</code> so callers can disable retries.</p>
-            </div>
-            <div class="stage" hidden>
-              <h3>Zero disables retries</h3>
-              <p>You push the fix. Your agent checks just the new commits and posts a follow-up. PRWatch removes the temporary clone after each review.</p>
+    <h2 id="demo-title">How it works</h2>
+    <p class="lead">Watch PRWatch catch a subtle bug in a pull request.</p>
+    <div class="film" id="film">
+      <div class="movie">
+        <div class="titlebar"><svg aria-hidden="true"><use href="#pr"/></svg> Make retries configurable <span>#42</span></div>
+        <div class="reel">
+          <div class="shot">
+            <strong>01 / You open a pull request</strong>
+            <div class="frame">
+              <small>src/retry.ts</small>
+              <code class="del">− const limit = 3;</code>
+              <code class="add">+ const limit = opts.limit || 3;</code>
             </div>
           </div>
-          <button class="advance"><span>Run review</span><svg aria-hidden="true"><use href="#next"/></svg></button>
+          <div class="shot">
+            <strong>02 / Your agent reviews it locally</strong>
+            <div class="frame terminal">
+              <code>$ prw daemon</code>
+              <code>→ Found pull request #42</code>
+              <code>→ Checking src/retry.ts</code>
+              <code>  opts.limit = 0 <b>→ 3 retries</b></code>
+            </div>
+          </div>
+          <div class="shot">
+            <strong>03 / PRWatch comments on GitHub</strong>
+            <div class="frame feedback">
+              <small><img src="beacon.svg" alt="" width="20" height="20"> PRWatch · src/retry.ts</small>
+              <p>Setting the limit to zero still triggers three retries. Use <code>??</code> in place of <code>||</code> to respect zero.</p>
+            </div>
+          </div>
+          <div class="shot">
+            <strong>04 / You push a fix</strong>
+            <div class="frame">
+              <code class="del">− const limit = opts.limit || 3;</code>
+              <code class="add">+ const limit = opts.limit <b>??</b> 3;</code>
+              <small class="verified">✓ Re-reviewed · Zero now disables retries.</small>
+            </div>
+          </div>
+        </div>
+        <div class="transport">
+          <button id="playback" aria-label="Pause walkthrough"><svg aria-hidden="true"><use href="#pause"/></svg></button>
+          <div class="timeline"></div><code>0:20</code>
         </div>
       </div>
     </div>
   </section>
   <section id="dashboard" class="wrap block workspace" aria-labelledby="workspace-title">
-    <div class="work-intro">
-      <h2 id="workspace-title">On your machine</h2>
-      <div class="modes" role="group" aria-label="Select a local tool to preview">
-        <button aria-pressed="true">Dashboard</button>
-        <button aria-pressed="false">SecurityWatch</button>
-        <button aria-pressed="false">Terminal</button>
-      </div>
-      <div aria-live="polite">
-        <div class="about">
-          <p>See which PRs need attention across your repos. Open a card in your local dashboard to inspect CI, changed files, and security findings.</p>
-          <button class="cmd" aria-label="Copy prw dashboard"><code>prw dashboard</code><svg aria-hidden="true"><use href="#copy"/></svg></button>
-        </div>
-        <div class="about" hidden>
-          <p>Choose built-in checks or add external scanners and a separate agent pass. SecurityWatch checks the full diff, even on re-review. It’s off by default.</p>
-          <a class="text-link" href="#security">Compare modes <svg aria-hidden="true"><use href="#next"/></svg></a>
-        </div>
-        <div class="about" hidden>
-          <p>Pick your repositories and coding agent in the terminal. Run <code>prw daemon</code> in another shell to start watching for new PRs.</p>
-          <button class="cmd" aria-label="Copy prw"><code>prw</code><svg aria-hidden="true"><use href="#copy"/></svg></button>
-        </div>
-      </div>
-    </div>
-    <div class="panel preview">
-      <div class="window-line"><span aria-hidden="true">+ ─ ─</span> Sample preview <span aria-hidden="true">─ ─ +</span></div>
-      <div class="screen">
-        <div class="screen-heading">Open PR health <span>03 open</span></div>
-        <div class="row"><span>#42</span> Make retries configurable <span class="green">CI passed</span></div>
-        <div class="row"><span>#41</span> Refresh sessions <span class="pink">High risk</span></div>
-        <div class="row"><span>#39</span> Update the guide <span class="yellow">CI pending</span></div>
-      </div>
-      <div class="screen" hidden>
-        <div class="screen-heading">SecurityWatch <span>Built-in</span></div>
-        <div class="row"><span>#41</span> Refresh sessions <span class="pink">Block</span></div>
-        <div class="row"><span>+</span> Agent configuration changed</div>
-        <div class="row"><span>└</span> <code>.github/copilot-instructions.md</code></div>
-      </div>
-      <div class="screen" hidden>
-        <div class="screen-heading">◉ prwatch <span>codex</span></div>
-        <div class="row"><span class="green">●</span> Watching 2 repositories</div>
-        <div class="row"><span>19:07</span> Review posted <span>#42</span></div>
-        <div class="row"><span class="pink">r</span> repos <span class="pink">a</span> agent <span class="pink">l</span> log <span class="pink">q</span> quit</div>
-      </div>
-    </div>
+    <h2 id="workspace-title">Your local dashboard</h2>
+    <p class="lead">See which pull requests need you. Check CI, security findings and merge risk across your repositories.</p>
+    <button class="cmd" aria-label="Copy prw dashboard"><code>prw dashboard</code><svg aria-hidden="true"><use href="#copy"/></svg></button>
+    <figure>
+      <a href="dashboard.png" aria-label="Open full-size dashboard screenshot"><img loading="lazy" src="dashboard.png" width="2880" height="2418" alt="PRWatch dashboard showing this repository: five pull requests merged in the last 14 days, merge time, CI, security and merge risk, and recent merges with screenshots"></a>
+      <figcaption>Real data from the public PRWatch repository · <a href="dashboard.png">View full size ↗</a></figcaption>
+    </figure>
   </section>
   <section class="wrap block docs" id="quickstart" aria-labelledby="quick-title">
     <h2 id="quick-title">Get started</h2>
     <p class="requires">You’ll need Node.js 20+, a GitHub user signed in with <code>gh auth login</code>, and one agent CLI on your PATH.</p>
     <ol class="setup">
       <li><h3>Install PRWatch</h3>
-        <button class="cmd" aria-label="Copy npm install -g prwatch"><code>npm install -g prwatch</code><svg aria-hidden="true"><use href="#copy"/></svg></button>
+        <button class="cmd long" aria-label="Copy the install command"><code>npm install -g https://github.com/adisagar2003/PRWatch/releases/download/v1.2.0/prwatch-1.2.0.tgz</code><svg aria-hidden="true"><use href="#copy"/></svg></button>
       </li>
       <li><h3>Choose repos and an agent</h3>
         <p>Press <kbd>r</kbd> for repos, <kbd>a</kbd> for your agent, then <kbd>q</kbd> to quit.</p>
@@ -249,7 +217,7 @@
 <footer class="wrap">
   <a class="brand" href="#top"><img src="beacon.svg" alt="" width="26" height="26">PRWatch</a>
   <span>MIT · <a href="https://github.com/adisagar2003">adisagar2003</a></span>
-  <a href="https://www.npmjs.com/package/prwatch">npm ↗</a>
+  <a href="https://github.com/adisagar2003/PRWatch/releases">Releases ↗</a>
   <a href="https://github.com/adisagar2003/PRWatch">GitHub ↗</a>
   <a href="https://github.com/adisagar2003/PRWatch/issues">Issues ↗</a>
 </footer>

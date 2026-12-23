@@ -68,3 +68,38 @@ describe('dashboard', () => {
     expect(item({ changedFiles: 101 }).lane).not.toBe('Ready');
   });
 });
+
+describe('merge risk policy', () => {
+  function classify(path: string, changeType = 'MODIFIED', lines = 10) {
+    return item({
+      additions: lines, deletions: 0,
+      files: { nodes: [{ path, changeType }], pageInfo: { hasNextPage: false } },
+    });
+  }
+
+  it.each(['src/auth.ts', 'src/permissions/check.ts', 'billing/pay.ts', 'db/migrations/001.sql',
+    'main.tf', '.env', 'AGENTS.md', 'src/crypto/key.ts', 'prisma/schema.prisma'])('flags %s', path => {
+    expect(classify(path)).toMatchObject({ risk: 'High', lane: 'Needs you', riskReason: expect.stringContaining(path) });
+  });
+
+  it.each(['server/router.ts', 'package-lock.json', '.github/ISSUE_TEMPLATE/bug.md',
+    'docs/proof/security-settings/mobile.png', 'src/App.tsx', 'src/app.test.ts'])('keeps %s Medium', path => {
+    expect(classify(path).risk).toBe('Medium');
+  });
+
+  it('limits Low to narrow changes', () => {
+    expect(classify('components/button.css').risk).toBe('Low');
+    expect(classify('components/button.css', 'DELETED').risk).toBe('Medium');
+    expect(classify('docs/help.md', 'RENAMED').risk).toBe('Medium');
+    expect(classify('src/app.test.ts', 'ADDED', 100).risk).toBe('Low');
+    expect(classify('src/auth/login.test.ts', 'ADDED').risk).toBe('High');
+    expect(classify('README.md', 'MODIFIED', 101).risk).toBe('Medium');
+    expect(classify('server/router.ts', 'MODIFIED', 3000).risk).toBe('Medium');
+  });
+
+  it('keeps partial data out of Ready and preserves known tripwires', () => {
+    expect(item({ files: null })).toMatchObject({ risk: 'Unknown', lane: 'Needs you' });
+    expect(item({ changedFiles: 101 })).toMatchObject({ risk: 'Unknown', lane: 'Needs you' });
+    expect(item({ files: { nodes: [{ path: 'auth/index.ts' }], pageInfo: { hasNextPage: true } } }).risk).toBe('High');
+  });
+});

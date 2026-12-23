@@ -33,7 +33,7 @@ type Page<T> = {
 const openFields = `
   headRefOid baseRefOid baseRefName isDraft mergeable mergeStateStatus reviewDecision
   additions deletions changedFiles
-  files(first:100) { nodes { path } pageInfo { hasNextPage } }
+  files(first:100) { nodes { path changeType } pageInfo { hasNextPage } }
   commits(last:1) { nodes { commit { oid statusCheckRollup { state } } } }`;
 const mergedFields = `
   mergedAt mergeCommit { oid }

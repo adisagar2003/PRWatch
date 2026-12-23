@@ -64,6 +64,8 @@ it('restricts the dashboard to its own host, session and known resources', () =>
     route(method, host, site, path, 45, 'secret');
   expect(allow('/secret/')).toBe('index.html');
   expect(allow('/secret/api')).toBe('api');
+  expect(allow('/secret/theme.js')).toBe('theme.js');
+  expect(allow('/secret/lighthouse.js')).toBe('lighthouse.js');
   expect(allow('/secret/api', 'POST')).toBeNull();
   expect(allow('/secret/api', 'GET', 'other:45')).toBeNull();
   expect(allow('/secret/api', 'GET', undefined, 'cross-site')).toBeNull();

@@ -30,73 +30,35 @@
     });
   }
 
-  const panel = $('.demo');
-  const steps = all('.track button');
-  const stages = all('.stage');
-  const action = $('.advance');
+  // All scenes share one CSS clock. Pause off screen without resetting the story.
+  const film = $('#film');
   const player = $('#playback');
-  const durations = [3300, 4100, 6200];
-  let index = 0;
-  let timer, deadline;
-  let remaining = durations[0];
-
-  function render(step, playing, resume = false) {
-    if (!resume) remaining = durations[step];
-    else if (!playing) remaining = Math.max(0, deadline - performance.now());
-    clearTimeout(timer);
-    index = step;
-    const done = step === steps.length - 1;
-    playing = playing && !done;
-    panel.dataset.step = step;
-    panel.classList.toggle('running', playing);
-    steps.forEach((button, i) => {
-      button.setAttribute('aria-pressed', i === step);
-      button.classList.toggle('past', i < step);
-      stages[i].hidden = i !== step;
-    });
-    $('#count').textContent = '0' + (step + 1) + ' / 04';
-    $('#revision').textContent = done ? 'a1c502b' : 'f83a012';
-    $('#before').textContent = done ? 'opts.limit || 3' : '3';
-    $('.added mark').textContent = done ? '??' : '||';
-    action.querySelector('span').textContent = ['Run review', 'See comment', 'Push fix', 'Back to start'][
-      step
-    ];
-    action.querySelector('use').setAttribute('href', done ? '#reset' : '#next');
-    player.querySelector('span').textContent = playing
-      ? 'Pause'
-      : done
-        ? 'Replay'
-        : step
-          ? 'Resume'
-          : 'Play demo';
-    player.querySelector('use').setAttribute('href', playing ? '#pause' : '#play');
-    if (playing) {
-      deadline = performance.now() + remaining;
-      timer = setTimeout(() => render(step + 1, true), remaining);
-    }
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let paused = reduced.matches;
+  let visible = false;
+  function syncFilm() {
+    film.classList.toggle('playing', visible && !paused && !document.hidden);
+    player.setAttribute('aria-label', paused ? 'Play walkthrough' : 'Pause walkthrough');
+    player.querySelector('use').setAttribute('href', paused ? '#play' : '#pause');
   }
-
-  steps.forEach((button, i) => button.addEventListener('click', () => render(i, false)));
-  action.addEventListener('click', () => render((index + 1) % stages.length, false));
-  player.addEventListener('click', () =>
-    render(index === 3 ? 0 : index, !panel.classList.contains('running'), index !== 3),
-  );
-  $('#try').addEventListener('click', () => render(0, true));
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && panel.classList.contains('running')) render(index, false, true);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    syncFilm();
+  }, { threshold: 0.25 }).observe(film);
+  player.addEventListener('click', () => {
+    paused = !paused;
+    syncFilm();
   });
-
-  const modes = all('.modes button');
-  const screens = all('.screen');
-  const descriptions = all('.about');
-  modes.forEach((button, i) =>
-    button.addEventListener('click', () => {
-      modes.forEach((tab, j) => {
-        tab.setAttribute('aria-pressed', i === j);
-        screens[j].hidden = descriptions[j].hidden = i !== j;
-      });
-    }),
-  );
+  reduced.addEventListener('change', () => {
+    paused = reduced.matches;
+    syncFilm();
+  });
+  document.addEventListener('visibilitychange', syncFilm);
+  syncFilm();
+  if (paused) {
+    // Start on the complete diff for people who opt out of autoplay.
+    for (const animation of film.getAnimations({ subtree: true })) animation.currentTime = 2600;
+  }
 
   // Keep the original documentation bookmarks useful when a chapter is collapsed.
   function openChapter() {

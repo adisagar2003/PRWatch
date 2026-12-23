@@ -106,6 +106,19 @@ async function run() {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: 'proof/mobile.png', fullPage: true });
+    // The theme follows the system until toggled, survives a reload, and returns to the system on match.
+    const theme = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+    const cookies = async () => (await page.context().cookies()).filter((c) => c.name === 'prwatch-theme').length;
+    const night = await theme();
+    await page.getByRole('button', { name: 'Switch to light mode' }).click();
+    const day = await theme();
+    assert.notEqual(day, night);
+    await page.reload();
+    await page.getByRole('button', { name: 'Switch to dark mode' }).waitFor();
+    assert.equal(await theme(), day);
+    await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+    assert.equal(await theme(), night);
+    assert.equal(await cookies(), 0);
     await page.locator('.proof').first().click();
     await page.getByText('No preview attached to this merge.').waitFor();
     await page.getByText('Back to overview').click();
