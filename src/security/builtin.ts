@@ -38,7 +38,7 @@ const SECRET_RULES: LineRule[] = [
 
 const GENERIC_SECRET = /\b([A-Za-z0-9_]*(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?key|auth[_-]?token|client[_-]?secret|private[_-]?key)[A-Za-z0-9_]*)\b["']?\s*[:=]\s*["']([^"'\s]{8,})["']/i;
 
-const SECRET_FILE = /(^|\/)(\.env(\.[\w-]+)?|\.npmrc|\.pypirc|\.netrc|\.git-credentials|credentials(\.json)?|id_(rsa|dsa|ecdsa|ed25519)|[^/]+\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx))$/i;
+export const SECRET_FILE = /(^|\/)(\.env(\.[\w-]+)?|\.npmrc|\.pypirc|\.netrc|\.git-credentials|credentials(\.json)?|id_(rsa|dsa|ecdsa|ed25519)|[^/]+\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx))$/i;
 const SECRET_FILE_OK = /\.(example|sample|template|dist|defaults?)$|(^|\/)\.env\.(example|sample|template)$/i;
 
 // ---------- unicode tricks ----------
@@ -85,7 +85,7 @@ function checkUses(text: string): { severity: Severity; message: string; id: str
 
 // ---------- dependencies / supply chain ----------
 
-const MANIFEST = /(^|\/)(package\.json|requirements[^/]*\.txt|pyproject\.toml|setup\.py|setup\.cfg|Pipfile|go\.mod|Cargo\.toml|Gemfile|composer\.json|pom\.xml|build\.gradle(\.kts)?|.+\.csproj|pubspec\.yaml|Package\.swift|Podfile)$/;
+export const MANIFEST = /(^|\/)(package\.json|requirements[^/]*\.txt|pyproject\.toml|setup\.py|setup\.cfg|Pipfile|go\.mod|Cargo\.toml|Gemfile|composer\.json|pom\.xml|build\.gradle(\.kts)?|.+\.csproj|pubspec\.yaml|Package\.swift|Podfile)$/;
 export const LOCKFILE = /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|poetry\.lock|Pipfile\.lock|composer\.lock|Gemfile\.lock|go\.sum|uv\.lock|Podfile\.lock|Package\.resolved)$/;
 const REGISTRY_CONFIG = /(^|\/)(\.npmrc|\.yarnrc(\.yml)?|\.pypirc|pip\.conf|pip\.ini|\.pip\/pip\.conf|bunfig\.toml|\.cargo\/config(\.toml)?|nuget\.config|NuGet\.Config|settings\.xml)$/i;
 

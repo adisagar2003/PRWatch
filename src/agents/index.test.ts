@@ -61,7 +61,8 @@ describe('agent adapters', () => {
     const pidFile = path.join(tmp, 'grandchild.pid');
     const bin = await writeScript('forker', `sleep 30 &\necho $! > ${pidFile}\nwait`);
     const agent = makeAgent('claude', bin, (p) => [p]);
-    await expect(agent.review({ cwd: tmp, prompt: 'x', timeoutMs: 500 })).rejects.toThrow(/timeout/);
+    // Long enough for the script to start: macOS can take over 500ms to first run a new executable.
+    await expect(agent.review({ cwd: tmp, prompt: 'x', timeoutMs: 2_500 })).rejects.toThrow(/timeout/);
     await new Promise((r) => setTimeout(r, 200)); // let SIGKILL land
     const pid = Number((await fs.readFile(pidFile, 'utf8')).trim());
     expect(() => process.kill(pid, 0)).toThrow(); // ESRCH: grandchild is gone

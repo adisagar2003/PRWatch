@@ -1,3 +1,4 @@
+import { mountLighthouse } from './lighthouse.js';
 import { openSettings, settingsOpen, modeNames } from './settings.js';
 import { period } from './stats.js';
 
@@ -51,6 +52,8 @@ const icons = {
   x: 'M5 5l14 14M5 19L19 5',
   refresh: 'M20 9a9 9 0 1 0 0 6M20 3v6h-6',
   back: 'M10 5l-7 7 7 7M3 12h17',
+  sun: 'M7.5 12a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6L5 19',
+  moon: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z',
 };
 const ic = (n, c = '') =>
   '<svg aria-hidden="true" class="' +
@@ -71,7 +74,7 @@ const filters = [
   ['Ready', (p) => p.lane === 'Ready'],
   ['CI unresolved', (p) => p.ci !== 'Pass'],
   ['Security unresolved', (p) => p.security !== 'Clear'],
-  ['High risk', (p) => p.risk === 'High'],
+  ['High risk or unknown', (p) => p.risk === 'High' || p.risk === 'Unknown'],
 ];
 const danger = (p) => ['Block', 'Fixes'].includes(p.security);
 const minFmt = (m) =>
@@ -172,7 +175,7 @@ function health() {
       'gauge',
       5,
       (p) => p.risk === 'High',
-      (p) => (p.risk === 'High' ? 'fail' : p.risk === 'Medium' ? 'med' : 'neutral'),
+      (p) => (p.risk === 'High' ? 'fail' : p.risk === 'Unknown' ? 'pending' : p.risk === 'Medium' ? 'med' : 'neutral'),
     ) +
     '</section>'
   );
@@ -189,7 +192,7 @@ const sections = [
 function sidebar() {
   return (
     '<nav class="rail"><div class="brand"><span class="brandbox">' +
-    ic('git-pull-request') +
+    '<svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor"><path d="M15 0h2v3h3l3 4H9l3-4h3zM10 8h2v5h8V8h2v5h2v3H8v-3h2zM12 17h8l.6 4h-9.2zM10.9 24h10.2l.6 4H10.3zM6 29h20v3H6z"/><path fill="#e9a02b" d="M14 8h4v4h-4zM7 9v3l-7 1V8zm18 0v3l7 1V8z"/></svg>' +
     '</span>PRWatch</div>' +
     sections
       .map(([name, icon], i) =>
@@ -207,6 +210,7 @@ function sidebar() {
       'navitem',
       label('Settings') + ' aria-haspopup="dialog"',
     ) +
+    '<div class="beacon"></div>' +
     '<div class="local dim"><span class="dot green"></span> Local dashboard</div></nav>'
   );
 }
@@ -630,6 +634,15 @@ function attachPlots() {
   }
 }
 
+function themeButton() {
+  const dark = window.prwatchTheme.isDark();
+  return btn(
+    'theme',
+    ic(dark ? 'sun' : 'moon'),
+    'softbutton',
+    label(dark ? 'Switch to light mode' : 'Switch to dark mode'),
+  );
+}
 function header() {
   const options = ['', ...data.repos].map(
     (r) =>
@@ -654,7 +667,8 @@ function header() {
     [7, 14, 30]
       .map((n) => btn('range:' + n, n + ' days', '', on(s.days === n) + ' ' + label('Last ' + n + ' days')))
       .join('') +
-    '</div><div class="line dim small">' +
+    '</div><div class="line dim small tools">' +
+    themeButton() +
     btn('refresh', ic('refresh'), 'softbutton', label('Refresh dashboard')) +
     '</div></div>'
   );
@@ -672,7 +686,7 @@ const badge = (icon, name, tone) => '<span class="chip ' + tone + '">' + ic(icon
 const ci = (p) => badge('workflow', 'CI ' + p.ci, p.ci === 'Pass' ? 'green' : p.ci === 'Fail' ? 'rose' : 'sky');
 const security = (p) =>
   badge('shield', p.security, danger(p) ? 'rose' : p.security === 'Clear' ? 'green' : 'dim');
-const risk = (p) => badge('gauge', p.risk, p.risk === 'High' ? 'rose' : p.risk === 'Medium' ? 'amber' : 'dim');
+const risk = (p) => badge('gauge', p.risk, p.risk === 'High' ? 'rose' : p.risk === 'Medium' || p.risk === 'Unknown' ? 'amber' : 'dim');
 function card(p) {
   return btn(
     'pr:' + data.open.indexOf(p),
@@ -755,7 +769,8 @@ function board() {
     ['Ready', 'check', 'green'],
   ];
   if (projectIssues().some((p) => p.lane === 'Draft')) stages.unshift(['Draft', 'git-pull-request', 'dim']);
-  const columns = stages
+  const active = stages.filter(([name]) => list.some((p) => p.lane === name));
+  const columns = active
     .map(([name, icon, tone]) => {
       const prs = list.filter((p) => p.lane === name);
       return (
@@ -765,7 +780,7 @@ function board() {
         '<span class="count">' +
         prs.length +
         '</span></h2>' +
-        (prs.map(card).join('') || '<div class="empty">No matching PRs</div>') +
+        prs.map(card).join('') +
         '</section>'
       );
     })
@@ -783,16 +798,20 @@ function board() {
     ),
   );
   return (
-    '<div class="content"><div class="row between"><div class="row"><h1>Pull requests</h1><span class="count">' +
+    '<div class="content' +
+    (s.section === 1 ? ' solo' : '') +
+    '"><div class="row between"><div class="row">' +
+    (s.section === 1 ? '' : '<h1>Pull requests</h1>') +
+    '<span class="count">' +
     list.length +
     ' open</span>' +
     note +
     '</div><div class="seg">' +
     tabs.join('') +
     '</div></div><div class="flowgrid ' +
-    (stages.length === 5 ? 'five' : '') +
+    (active.length <= 2 ? 'grouped' : active.length === 3 ? 'three' : active.length === 5 ? 'five' : '') +
     '">' +
-    columns +
+    (columns || '<div class="empty">No matching pull requests</div>') +
     '</div>' +
     (s.section === 0 ? recent() : '') +
     '</div>'
@@ -829,7 +848,11 @@ function evidence(p) {
     check('SecurityWatch', security(p)) +
     check('Review', esc(p.review)) +
     coverage +
-    '</div><h3>Changed files ' +
+    '</div>' +
+    (p.riskReason ? '<p class="context reason">' + esc(p.riskReason) + ' · ' +
+      esc(({ High: 'Request human and code owner review', Medium: 'Request independent review and human sign-off',
+        Unknown: 'Verify all changed paths before merging', Low: 'Verify checks before manual merge' })[p.risk]) + '</p>' : '') +
+    '<h3>Changed files ' +
     (p.partial ? '(partial)' : '') +
     ' <span class="green">+' +
     esc(p.additions) +
@@ -901,6 +924,7 @@ function draw() {
     '<span>Updated ' +
     new Date(data.at).toLocaleTimeString() +
     ' · Refreshes every minute</span></div></div></div>';
+  mountLighthouse(el.querySelector('.beacon'));
   attachPlots();
 }
 let revision = 0;
@@ -960,6 +984,7 @@ el.addEventListener('click', (e) => {
   const [action, arg] = key.split(':'),
     value = Number(arg);
   if (action === 'settings') return openSettings(coverageChanged);
+  if (action === 'theme') return window.prwatchTheme.toggle();
   if (action === 'refresh') {
     s.selected = null;
     return refresh();
@@ -999,6 +1024,14 @@ el.addEventListener('keydown', (e) => {
   else return;
   e.preventDefault();
   inspect(pinned);
+});
+// Colors come from CSS, so only the button's icon and label need to follow the theme.
+document.addEventListener('themechange', () => {
+  const button = el.querySelector('[data-do="theme"]');
+  if (!button) return;
+  const focused = button === document.activeElement;
+  button.outerHTML = themeButton();
+  if (focused) el.querySelector('[data-do="theme"]').focus({ preventScroll: true });
 });
 refresh();
 setInterval(() => {

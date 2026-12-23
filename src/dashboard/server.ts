@@ -10,6 +10,8 @@ const assets = new Map([
   ['index.html', 'text/html'],
   ['style.css', 'text/css'],
   ['app.js', 'text/javascript'],
+  ['theme.js', 'text/javascript'],
+  ['lighthouse.js', 'text/javascript'],
   ['settings.js', 'text/javascript'],
   ['stats.js', 'text/javascript'],
 ]);

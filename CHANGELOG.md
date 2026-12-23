@@ -1,3 +1,14 @@
+# PRWatch 1.2.0
+
+The dashboard has a new look, a dark mode and merge risk ratings that mean something.
+
+- **Light and dark.** The dashboard follows your system. Use the sun or moon button to override it. PRWatch remembers the choice between launches.
+- **Merge risk.** High is now reserved for sensitive paths such as authentication, payments, migrations, infrastructure, CI workflows and agent instructions. Size alone no longer makes a pull request High, and normal server code and dependency updates are Medium. Small documentation changes, new tests and a single stylesheet can be Low. An incomplete file list shows as Unknown.
+- **Reasons.** Open a pull request to see why it got its rating and which review to ask for.
+- **Board.** Empty columns no longer take up space.
+
+Ratings stay advisory. Unknown and High pull requests never reach Ready, and the dashboard still cannot approve or merge.
+
 # PRWatch 1.1.1
 
 SecurityWatch now identifies read-only sessions before you save. The panel shows the saved mode, distinguishes a busy configuration from a permission failure and offers a command for a writable terminal. Run `prw dashboard --security full` to save Full and open the dashboard. Existing settings stay unchanged unless you explicitly select a mode.

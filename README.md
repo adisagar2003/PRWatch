@@ -8,7 +8,7 @@
 
 <br />
 
-[![npm](https://img.shields.io/npm/v/prwatch?style=flat-square&color=2ea8ff&labelColor=04070c&logo=npm)](https://www.npmjs.com/package/prwatch)
+[![release](https://img.shields.io/github/v/release/adisagar2003/PRWatch?style=flat-square&color=2ea8ff&labelColor=04070c&logo=github)](https://github.com/adisagar2003/PRWatch/releases)
 [![license](https://img.shields.io/badge/license-MIT-ff3b30?style=flat-square&labelColor=04070c)](#license)
 [![node](https://img.shields.io/badge/node-%E2%89%A520-2ea8ff?style=flat-square&labelColor=04070c&logo=node.js&logoColor=79e6ff)](https://nodejs.org)
 [![agents](https://img.shields.io/badge/agents-claude%20%7C%20codex%20%7C%20opencode-79e6ff?style=flat-square&labelColor=04070c)](#prerequisites)
@@ -41,8 +41,10 @@ prwatch is a small daemon + TUI (terminal user interface — a keyboard-driven a
 ## Install
 
 ```sh
-npm install -g prwatch
+npm install -g https://github.com/adisagar2003/PRWatch/releases/download/v1.2.0/prwatch-1.2.0.tgz
 ```
+
+PRWatch ships as a GitHub release. It is not on the npm registry, so install it from this URL. [All releases](https://github.com/adisagar2003/PRWatch/releases)
 
 ## Use
 
@@ -62,7 +64,14 @@ The server listens on a random loopback port. Treat its unique URL as private. P
 - **Settings → SecurityWatch** controls coverage for future reviews across all watched repositories. Select **Built-in** or **Full** and click **Save changes**. Choose **Off** to disable it. You can also open the same panel from **Security → Change coverage**. The dashboard can change only this local setting. It cannot approve or merge pull requests.
 - **Read-only session** means the dashboard cannot write the configuration directory. The panel shows the saved mode and offers a command for the selected mode. In a writable terminal using the same PRWatch home, run `prw dashboard --security full` (v1.1.1+) to save Full and open the dashboard. You can also specify `off` or `builtin`. Omitting the flag keeps your saved setting. This command does not start the watcher or rescan existing PRs.
 - **Activity** compares the last 7, 14 or 30 UTC calendar days including today against the preceding window. The line shows daily medians. The headline median uses all eligible merges. Review wait runs from opening to the first submitted non-author review found in the first 20 reviews, including bot reviews. Missing times are excluded. Hover, click or use arrow keys to inspect a date.
-- **Open PR health** filters the board by unresolved CI, unresolved security or high risk. Select a card to inspect its checks and changed paths. Low risk is reserved for small documentation changes. Sensitive paths, more than 500 changed lines or incomplete file coverage raise risk to high.
+- **Open PR health** filters the board by unresolved CI, unresolved security or high/unknown risk. Select a card to see the reason and suggested review.
+  - **High** flags sensitive paths such as authentication, permissions, payments, schemas, migrations, infrastructure, CI workflows, credentials and agent instructions. Request human and code owner review.
+  - **Unknown** means the file list is incomplete and no visible High trigger matched. This includes PRs over the 100-file query limit. Verify the remaining paths manually.
+  - **Low** allows up to 100 added plus deleted lines of recognized documentation and newly added test files, or a single new or modified stylesheet under ui, components or styles. Renames stay out of Low.
+  - **Medium** covers other changes, including normal server code, dependency updates and large diffs without sensitive paths. Seek independent review and human sign-off.
+
+  These are path and size estimates. They cannot establish test quality, CSS isolation or runtime impact. SecurityWatch evaluates the diff separately. Review recommendations do not enforce GitHub permissions or approvals.
+- **Light and dark** follow your system. Use the sun or moon button to override it. PRWatch remembers the choice in a cookie on `127.0.0.1`.
 - **Ready** requires low risk, passing head CI, a clean merge into the default branch and clear full security evidence matching both revisions. Drafts and outstanding review requirements stay out. It is a manual review cue. The dashboard cannot merge or approve PRs.
 - **Recently merged** looks for PNG, JPEG, GIF, WebP or MP4 files in `docs/proof/` among the first 100 changed paths. It fetches matching media at the merge commit through `gh`, up to 16 MiB. The GitHub link is available even without media.
 
@@ -244,5 +253,5 @@ Manual end-to-end walkthrough: [`docs/e2e.md`](./docs/e2e.md). The website lives
 MIT
 
 <div align="center">
-<sub><a href="https://prwatch-one.vercel.app">prwatch-one.vercel.app</a> · <a href="https://www.npmjs.com/package/prwatch">npm</a> · <a href="https://github.com/adisagar2003/PRWatch/issues">issues</a></sub>
+<sub><a href="https://prwatch-one.vercel.app">prwatch-one.vercel.app</a> · <a href="https://github.com/adisagar2003/PRWatch/releases">releases</a> · <a href="https://github.com/adisagar2003/PRWatch/issues">issues</a></sub>
 </div>

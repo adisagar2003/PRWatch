@@ -1,3 +1,4 @@
+import { assessRisk, type ChangedFile } from './risk.js';
 import type { ReviewRecord } from '../state.js';
 import type { SecurityMode } from '../security/types.js';
 
@@ -16,25 +17,15 @@ export interface Pull {
   additions: number;
   deletions: number;
   changedFiles: number;
-  files: { nodes: { path: string }[]; pageInfo: { hasNextPage: boolean } } | null;
+  files: { nodes: ChangedFile[]; pageInfo: { hasNextPage: boolean } } | null;
   commits: { nodes: { commit: { oid: string; statusCheckRollup: { state: string } | null } }[] };
 }
-
-const sensitive =
-  /(^|\/)(\.github|\.prwatch|\.claude|\.codex|auth|security|payments?|billing|server|network|net|infra|migrations?|adr|specs)(\/|$)|(^|\/)(package(-lock)?\.json|.*\.lock|pnpm-lock\.yaml|AGENTS\.md|CLAUDE\.md|CODEOWNERS|Dockerfile|\.env.*)$/i;
-const doc = /^(?:docs\/.*\.(md|txt|rst)|(?:README|CONTRIBUTING|CHANGELOG)(?:\.md)?)$/i;
 
 /** A presentation heuristic. No write operation consumes a lane or risk estimate. */
 export function summarize(repo: string, main: string, pr: Pull, records: ReviewRecord[], mode: SecurityMode) {
   const paths = pr.files?.nodes.map((f) => f.path) ?? [];
   const partial = !paths.length || pr.files?.pageInfo.hasNextPage || pr.changedFiles !== paths.length;
-  const size = pr.additions + pr.deletions;
-  const risk =
-    partial || paths.some((p) => sensitive.test(p)) || size > 500
-      ? 'High'
-      : paths.every((p) => doc.test(p)) && size <= 100
-        ? 'Low'
-        : 'Medium';
+  const { risk, riskReason } = assessRisk(pr.files?.nodes ?? [], partial, pr.additions + pr.deletions);
 
   const latest = [...records]
     .reverse()
@@ -117,6 +108,7 @@ export function summarize(repo: string, main: string, pr: Pull, records: ReviewR
     lane,
     why,
     risk,
+    riskReason,
     ci,
     security,
     evidence: current ? evidence : undefined,
