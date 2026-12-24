@@ -73,6 +73,20 @@ describe('agent adapters', () => {
     expect(await agent.isInstalled()).toBe(false);
   });
 
+  it('isInstalled finds only an executable file on PATH', async () => {
+    const agent = makeAgent('claude', 'my-agent', (p) => [p]);
+    vi.stubEnv('PATH', tmp); // No `which` here: the check must not need other programs.
+    try {
+      expect(await agent.isInstalled()).toBe(false);
+      await fs.writeFile(path.join(tmp, 'my-agent'), '', { mode: 0o644 });
+      expect(await agent.isInstalled()).toBe(false);
+      await fs.chmod(path.join(tmp, 'my-agent'), 0o755);
+      expect(await agent.isInstalled()).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('checkAuth reports missing when the binary is not on PATH', async () => {
     const agent = makeAgent('claude', 'definitely-not-a-real-binary-xyz', (p) => [p], {
       args: ['login', 'status'],

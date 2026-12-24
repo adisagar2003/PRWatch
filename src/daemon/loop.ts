@@ -183,10 +183,15 @@ export async function poll(
   try {
     const config = await loadConfig();
     waitMs = config.pollIntervalMinutes * 60_000;
+    const agent = getAgent(config.agent);
+    // Without this, every open PR fails three times and is never reviewed again.
+    if (config.repos.length > 0 && !(await agent.isInstalled())) {
+      throw new Error(`${agent.name} is not installed, or not on your PATH`);
+    }
     const state = await loadState();
     await tick({
       forge: new GitHubForge(),
-      agent: getAgent(config.agent),
+      agent,
       config,
       state,
       saveState: persistState,
