@@ -53,6 +53,7 @@ prw                   # TUI: add repos, pick your agent, check status
 prw dashboard         # open the local browser dashboard
 prw daemon            # start the watcher in the foreground (tmux-friendly)
 prw service install   # optional: run at login via launchd/systemd
+prw --help            # list the commands
 ```
 
 ### Local dashboard
