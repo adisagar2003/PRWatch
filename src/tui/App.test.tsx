@@ -59,6 +59,17 @@ const app = (over = {}, open = vi.fn()) => ({
   ...render(<App initialConfig={{ ...DEFAULT_CONFIG, repos: ['a/b'], ...over }} open={open} />),
 });
 
+it('shows a repo that prwatch cannot read', async () => {
+  await seed();
+  await fs.mkdir(path.join(tmp, 'logs'));
+  await fs.writeFile(path.join(tmp, 'logs', 'daemon.log'),
+    `[${iso(1)}] could not list PRs for a/b: not found, or no access → run prw and press r\n`);
+  const { lastFrame, unmount } = app();
+  await settle();
+  expect(plain(lastFrame())).toContain('⚠ a/b: not found, or no access → press r');
+  unmount();
+});
+
 describe('App dashboard', () => {
   it('shows a status box and a reviews box', async () => {
     await seed();

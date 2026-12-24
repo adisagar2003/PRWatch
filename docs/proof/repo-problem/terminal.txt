@@ -1,0 +1,15 @@
+# Before
+18:58  daemon started
+Watching 2 repos with claude. Checks every 0.02 min. Press Ctrl+C to stop.
+18:58  could not list PRs for me/typo: gh exited 1: gh: Not Found (HTTP 404)
+18:58  could not list PRs for me/typo: gh exited 1: gh: Not Found (HTTP 404)
+18:58  could not list PRs for me/typo: gh exited 1: gh: Not Found (HTTP 404)
+18:58  could not list PRs for me/typo: gh exited 1: gh: Not Found (HTTP 404)
+18:58  could not list PRs for me/typo: gh exited 1: gh: Not Found (HTTP 404)
+18:58  daemon stopping (SIGINT)
+
+# After
+18:58  daemon started
+Watching 2 repos with claude. Checks every 0.02 min. Press Ctrl+C to stop.
+18:58  could not list PRs for me/typo: not found, or no access → run prw and press r
+18:58  daemon stopping (SIGINT)
