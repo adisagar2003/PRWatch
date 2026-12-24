@@ -8,6 +8,7 @@ import { summarize, type Pull } from './model.js';
 
 const exec = promisify(execFile);
 const DAY = 86_400_000;
+const REPOS_AT_ONCE = 4;
 const repoName = /^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/;
 const sha = /^[0-9a-f]{40}$/;
 const proofPath = /^docs\/proof\/(?:[\w.-]+\/)*[\w.-]+\.(gif|png|jpe?g|webp|mp4)$/i;
@@ -105,11 +106,20 @@ export async function snapshot() {
   const merged: ReturnType<typeof mergedRow>[] = [];
   const warnings: string[] = [];
   const failed: string[] = [];
-  for (const repo of repos) {
-    const [active, archive] = await Promise.allSettled([
-      list<Pull>(repo, 'OPEN', since),
-      list<Merge>(repo, 'MERGED', since),
-    ]);
+  const load = (repo: string) => Promise.allSettled([
+    list<Pull>(repo, 'OPEN', since),
+    list<Merge>(repo, 'MERGED', since),
+  ]);
+  const results: Awaited<ReturnType<typeof load>>[] = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: REPOS_AT_ONCE }, async () => {
+    while (next < repos.length) {
+      const i = next++;
+      results[i] = await load(repos[i]);
+    }
+  }));
+  for (const [i, repo] of repos.entries()) {
+    const [active, archive] = results[i];
     if (active.status === 'rejected' && archive.status === 'rejected') {
       failed.push(repo);
       continue;

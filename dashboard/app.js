@@ -912,7 +912,12 @@ function draw() {
     .map((msg) => '<div class="notice" role="alert">' + esc(msg) + '</div>')
     .join('');
   if (!data) {
-    el.innerHTML = warnings + btn('refresh', 'Retry', 'softbutton');
+    el.innerHTML =
+      '<div class="content solo"><div class="empty unavailable" role="alert"><b>' +
+      esc(error) +
+      '</b>' +
+      btn('refresh', ic('refresh') + 'Retry', 'softbutton primary') +
+      '</div></div>';
     return;
   }
   const main = () => {
@@ -962,17 +967,17 @@ async function refresh() {
   const started = revision;
   fetching = true;
   try {
-    const response = await fetch('api');
-    if (!response.ok) throw new Error();
+    const response = await fetch('api').catch(() => {
+      throw new Error('The dashboard stopped. Run prw dashboard, then open the new link.');
+    });
+    if (!response.ok) throw new Error(await response.text());
     const next = await response.json();
     if (s.selected || started !== revision || settingsOpen()) return;
     data = next;
     if (!data.repos.includes(s.repo)) s.repo = '';
     error = '';
-  } catch {
-    error =
-      'Refresh failed. Check prw dashboard and your configuration.' +
-      (data ? ' Showing the last snapshot.' : '');
+  } catch (err) {
+    error = err.message + (data ? ' This page shows old data.' : '');
   } finally {
     fetching = false;
   }
