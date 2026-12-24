@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Box, Text, useApp, useInput } from 'ink';
 import { Menu } from './Menu.js';
-import { Banner } from './Banner.js';
+import { Banner, bannerLayout, linesOf } from './Banner.js';
 import { RepoPicker } from './RepoPicker.js';
 import { Dashboard, problem, useDaemonData, reviewsOf } from './Dashboard.js';
-import { BBox, Keys, theme, useNow, useTerminalSize } from './btop.js';
+import { BBox, Keys, keyLines, theme, useNow, useTerminalSize } from './btop.js';
 import { prUrl } from './data.js';
 import { openUrl } from './open.js';
 import { updateConfig, type Config, type AgentName } from '../config.js';
@@ -30,10 +30,22 @@ export function App({
   const now = useNow(1000);
   const data = useDaemonData(config.agent);
   const width = Math.max(40, cols);
-  const bodyHeight = Math.max(8, rows - 2);
   const list = reviewsOf(data);
   const fix = problem(config, data);
   const empty = config.repos.length === 0 && list.length === 0;
+
+  const keys: Array<[string, string]> =
+    screen !== 'dashboard' ? [['↑↓', 'move'], ['⏎', 'select'], ['esc', 'back']]
+      : empty ? [['r', 'add a repo'], ['a', 'agent'], ['q', 'quit']]
+        : [['↑↓', 'move'], ['⏎', 'open PR'], ['l', showLog ? 'reviews' : 'log'], ['r', 'repos'], ['a', 'agent'], ['s', 'security'], ['c', 'auto-fix'], ['i', 'service'], ['q', 'quit']];
+  const hints = keyLines(keys, width);
+  const bodyHeight = Math.max(8, rows - 1 - hints.length);
+  const bannerHeight = bodyHeight - 3 - linesOf(fix ? `First, fix this: ${fix}` : 'x'.repeat(64), width - 4);
+  // Not justifyContent="center": with an odd number of free lines, Ink puts one text line on another.
+  const welcomeTop = Math.max(0, Math.floor((bannerHeight - bannerLayout(width - 4, bannerHeight).lines) / 2));
+  const about = `${config.repos.length} repo${config.repos.length === 1 ? '' : 's'} · ${config.agent} · ${config.profile} `;
+  // In a narrow terminal, a message is more useful than the summary.
+  const showAbout = message === '' || 13 + message.length + about.length <= width;
 
   const update = (
     patch: Partial<Config> | ((latest: Config) => Partial<Config>),
@@ -79,11 +91,6 @@ export function App({
     else if (input === 'q') exit();
   });
 
-  const keys: Array<[string, string]> =
-    screen !== 'dashboard' ? [['↑↓', 'move'], ['⏎', 'select'], ['esc', 'back']]
-      : empty ? [['r', 'add a repo'], ['a', 'agent'], ['q', 'quit']]
-        : [['↑↓', 'move'], ['⏎', 'open PR'], ['l', showLog ? 'reviews' : 'log'], ['r', 'repos'], ['a', 'agent'], ['s', 'security'], ['c', 'auto-fix'], ['i', 'service'], ['q', 'quit']];
-
   return (
     <Box flexDirection="column" width={width} height={rows}>
       <Box width={width} justifyContent="space-between">
@@ -91,20 +98,19 @@ export function App({
           <Text color={theme.accent} bold> ◉ prwatch</Text>
           {message !== '' && <Text color={theme.warn}>   {message}</Text>}
         </Text>
-        <Text color={theme.dim}>
-          {config.repos.length} repo{config.repos.length === 1 ? '' : 's'} · {config.agent} · {config.profile}{' '}
-        </Text>
+        {showAbout && <Text color={theme.dim}>{about}</Text>}
       </Box>
 
       {screen === 'dashboard' && (empty ? (
         <BBox title="welcome" width={width} height={bodyHeight}>
-          <Box flexDirection="column" alignItems="center" justifyContent="center" height={bodyHeight - 2}>
-            <Banner width={width - 6} />
-            <Text> </Text>
-            {fix ? <Text color={theme.warn}>First, fix this: {fix}</Text> : <Text color={theme.text}>
-              nothing watched yet · press <Text color={theme.key} bold>r</Text> to add a repo, then run{' '}
-              <Text color={theme.title} bold>prw daemon</Text>
-            </Text>}
+          <Box flexDirection="column" alignItems="center" marginTop={welcomeTop}>
+            <Banner width={width - 4} height={bannerHeight} />
+            <Box marginTop={1} flexShrink={0}>
+              {fix ? <Text color={theme.warn}>First, fix this: {fix}</Text> : <Text color={theme.text}>
+                nothing watched yet · press <Text color={theme.key} bold>r</Text> to add a repo, then run{' '}
+                <Text color={theme.title} bold>prw daemon</Text>
+              </Text>}
+            </Box>
           </Box>
         </BBox>
       ) : (
@@ -145,7 +151,7 @@ export function App({
         </BBox>
       )}
 
-      <Keys keys={keys} />
+      <Keys lines={hints} />
     </Box>
   );
 }

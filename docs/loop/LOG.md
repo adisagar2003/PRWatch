@@ -21,7 +21,8 @@
 | 15 | PRWatch waits when the agent is at its usage limit. Third playbook review | none (bug fix) | [42](https://github.com/adisagar2003/PRWatch/pull/42) | Merged. CI passed. | A small local server lets the real `codex` show its real error, with no login. |
 | 16 | The terminal app shows the true watcher status, and why it waits | none (bug fix) | [43](https://github.com/adisagar2003/PRWatch/pull/43) | Merged. CI passed. | Ask the running program for its status. Do not guess it from an old time. |
 | 17 | A posted comment does not notify people or teams. The full test covers chat | none (security fix) | [44](https://github.com/adisagar2003/PRWatch/pull/44) | Merged. CI passed. | Compare text rules with a real parser on random text. |
-| 18 | A very big PR gets a review. Before, it failed three times and was never reviewed | none (bug fix) | [45](https://github.com/adisagar2003/PRWatch/pull/45) | Merge when CI passes. | List the limits of each outside service, and test each limit. |
+| 18 | A very big PR gets a review. Before, it failed three times and was never reviewed | none (bug fix) | [45](https://github.com/adisagar2003/PRWatch/pull/45) | Merged. CI passed. | List the limits of each outside service, and test each limit. |
+| 19 | A small terminal shows every key and the whole welcome text | none (bug fix) | [46](https://github.com/adisagar2003/PRWatch/pull/46) | Merge when CI passes. | Look at the picture before you trust a passing test. The first fix passed, but a letter was still missing. |
 
 ## Review after cycle 15
 
@@ -55,4 +56,4 @@
 - Security: conflict resolution also loads settings from the PR checkout (automatic pushes, so the owner decides).
 - Review quality: a second pass that tries to disprove each finding (uses more agent calls, so the owner decides).
 - Bug: after 3 failed reviews, a PR is never reviewed again, even after a new push (stored data, so the owner decides).
-- Bug: in a narrow terminal, one letter of the welcome text is missing.
+- Bug: in the terminal app, `r` and then Enter removes the first repo with no question. "add a repo" must be the first choice.
