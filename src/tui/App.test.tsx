@@ -280,6 +280,42 @@ describe('App dashboard', () => {
     expect(f).toContain('posted review for a/b#2');
   });
 
+  it('does not remove a repo when you only press enter', async () => {
+    const repos = ['a/b', 'c/d'];
+    await fs.writeFile(path.join(tmp, 'config.json'), JSON.stringify({ repos }));
+    const saved = async () => JSON.parse(await fs.readFile(path.join(tmp, 'config.json'), 'utf8')).repos;
+    const { stdin, lastFrame, unmount } = app({ repos });
+    await settle();
+    const press = async (...keys: string[]) => { for (const key of keys) { stdin.write(key); await settle(60); } };
+
+    await press('r');
+    expect(plain(lastFrame())).toContain('❯ add a repo');
+    await press('\r');
+    expect(plain(lastFrame())).toMatch(/─ add a repo ─/);
+    expect(await saved()).toEqual(repos);
+
+    // To remove a repo, move to it. The next enter must not remove another one.
+    await press(ESC, 'r', `${ESC}[B`, '\r');
+    expect(await saved()).toEqual(['c/d']);
+    expect(plain(lastFrame())).toContain('stopped watching a/b');
+    await press('\r');
+    expect(await saved()).toEqual(['c/d']);
+    unmount();
+  });
+
+  it('scrolls a long list of repos', async () => {
+    size = { cols: 80, rows: 14 };
+    const repos = Array.from({ length: 30 }, (_, i) => `team/repo-${i + 1}`);
+    const { stdin, lastFrame, unmount } = app({ repos });
+    await settle();
+    stdin.write('r');
+    await settle(50);
+    for (let i = 0; i < 30; i++) { stdin.write(`${ESC}[B`); await settle(10); }
+    expect(plain(lastFrame())).toContain('❯ remove team/repo-30');
+    expect(plain(lastFrame()).split('\n').length).toBeLessThanOrEqual(14);
+    unmount();
+  });
+
   it('opens the repos screen on r and returns on esc', async () => {
     await seed();
     const { stdin, lastFrame } = app();

@@ -22,7 +22,18 @@
 | 16 | The terminal app shows the true watcher status, and why it waits | none (bug fix) | [43](https://github.com/adisagar2003/PRWatch/pull/43) | Merged. CI passed. | Ask the running program for its status. Do not guess it from an old time. |
 | 17 | A posted comment does not notify people or teams. The full test covers chat | none (security fix) | [44](https://github.com/adisagar2003/PRWatch/pull/44) | Merged. CI passed. | Compare text rules with a real parser on random text. |
 | 18 | A very big PR gets a review. Before, it failed three times and was never reviewed | none (bug fix) | [45](https://github.com/adisagar2003/PRWatch/pull/45) | Merged. CI passed. | List the limits of each outside service, and test each limit. |
-| 19 | A small terminal shows every key and the whole welcome text | none (bug fix) | [46](https://github.com/adisagar2003/PRWatch/pull/46) | Merge when CI passes. | Look at the picture before you trust a passing test. The first fix passed, but a letter was still missing. |
+| 19 | A small terminal shows every key and the whole welcome text | none (bug fix) | [46](https://github.com/adisagar2003/PRWatch/pull/46) | Merged. CI passed. | Look at the picture before you trust a passing test. The first fix passed, but a letter was still missing. |
+| 20 | `r` and then Enter opens "add a repo", and does not remove a repo. Long repo lists scroll. Fourth playbook review | none (bug fix) | [47](https://github.com/adisagar2003/PRWatch/pull/47) | Merge when CI passes. | Press Enter on each screen without reading it. The first choice must be safe. |
+
+## Review after cycle 20
+
+| Found | Evidence | Playbook change |
+|---|---|---|
+| A passing test can miss a visible problem. | Cycle 19: the first fix passed, but the picture showed a missing letter. | Look at each picture before the PR. Test the whole text, not a part. |
+| The planned small fix was not the most useful work. | Cycles 17 and 18: reading the code first found public notifications and big PRs that got no review. | Before a cosmetic fix, read one part of the code for outside limits and unsafe defaults. |
+| The place of a fix matters. | Cycle 18: the first version conflicted with PR 26, and PR 26 still had the bug. | Put a fix where all callers use it. |
+| Slow test steps cost time in each run. | Cycle 18: 60 `git commit` calls took 5 seconds. `git fast-import` took less than 1. | Measure a slow test before you accept it. |
+| One rule said the same thing two times. | "While the app flags PR waits, work on bugs" repeats the order in step 2 and the flags table. | Removed. |
 
 ## Review after cycle 15
 
@@ -56,4 +67,3 @@
 - Security: conflict resolution also loads settings from the PR checkout (automatic pushes, so the owner decides).
 - Review quality: a second pass that tries to disprove each finding (uses more agent calls, so the owner decides).
 - Bug: after 3 failed reviews, a PR is never reviewed again, even after a new push (stored data, so the owner decides).
-- Bug: in the terminal app, `r` and then Enter removes the first repo with no question. "add a repo" must be the first choice.
