@@ -290,6 +290,7 @@ body{margin:0}
 #pw-overview .pw .screen svg{width:26px;height:26px}
 #pw-overview .pw .media{display:block;margin:16px auto;max-width:100%;max-height:65vh;border-radius:9px}
 #pw-overview .pw .notice{padding:12px var(--unit);background:var(--wash)}
+#pw-overview .pw .unavailable{gap:14px;padding:56px 16px;font-size:14px;color:var(--fg);overflow-wrap:anywhere}
 #pw-overview .pw .segments{overflow:hidden;gap:1px}
 #pw-overview .pw .segments i{min-width:0}
 #pw-overview .pw .ok{background:var(--ok)}
