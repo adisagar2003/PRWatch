@@ -1,0 +1,50 @@
+$ npm pack   (main, clean checkout)
+package/CHANGELOG.md
+package/README.md
+package/dashboard/app.js
+package/dashboard/index.html
+package/dashboard/lighthouse.js
+package/dashboard/settings.js
+package/dashboard/stats.js
+package/dashboard/style.css
+package/dashboard/theme.js
+package/package.json
+
+The command prw after the install: missing
+
+$ npm pack   (this PR, clean checkout)
+package/CHANGELOG.md
+package/README.md
+package/dashboard/app.js
+package/dashboard/index.html
+package/dashboard/lighthouse.js
+package/dashboard/settings.js
+package/dashboard/stats.js
+package/dashboard/style.css
+package/dashboard/theme.js
+package/dist/agents/index.js
+package/dist/clean-text.js
+package/dist/cli.js
+package/dist/config.js
+package/dist/daemon/chat.js
+... 67 files, 57 of them in dist/
+
+$ npm install -g prwatch-1.2.0.tgz && prw --help
+PRWatch reviews your new pull requests with your own AI agent.
+
+Start here
+  prw                    Choose repos and an agent
+  prw daemon             Start the watcher
+
+More
+  prw dashboard          Open the dashboard in your browser
+  prw service install    Start the watcher now and at login
+  prw service uninstall  Stop it
+  prw --version          Show the version
+  prw --help             Show this help
+
+All watcher tests, with the installed package in place of the source: 30 passed
+
+An old build in dist/, then npm pack:
+  main:    the package has the old build (daemon/offline.js and security/hide.js are missing)
+  this PR: the package has the current code (src/package.test.ts)

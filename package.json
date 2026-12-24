@@ -21,7 +21,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "dev": "tsx src/index.ts",
-    "prepublishOnly": "npm run build"
+    "prepack": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && npm run build"
   },
   "repository": {
     "type": "git",
