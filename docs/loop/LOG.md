@@ -33,7 +33,8 @@
 | 27 | A PR that is opened directly after its repo is added gets a review. The watcher says when older PRs get none | none (bug fix) | [54](https://github.com/adisagar2003/PRWatch/pull/54) | Merged. CI passed. | Test what a new user has: a PR that is already open, and a watcher that already runs. |
 | 28 | The dashboard says when new PRs get no review, and what to do | none (bug fix: a green dot showed also with no watcher) | [55](https://github.com/adisagar2003/PRWatch/pull/55) | Merged. CI passed. | A green status must check the real thing. Also test a page while the other part of the app is stopped. |
 | 29 | A PR page in the dashboard shows what PRWatch did with the PR | none (bug fix: "Review: No decision" was wrong for a user) | [56](https://github.com/adisagar2003/PRWatch/pull/56) | Merged. The first CI run failed: a terminal app test waited a fixed time for a saved file. Fixed in the same PR. | On each page, ask: does it answer the first question of a user? Here: did PRWatch review this PR? |
-| 30 | The Review jobs page shows the title, a link, and why a job failed or was skipped. Sixth playbook review | none (bug fix: "failed" gave no reason) | [57](https://github.com/adisagar2003/PRWatch/pull/57) | Merge when CI passes. | The answer was already in the log. Look for data that the app has but does not show. |
+| 30 | The Review jobs page shows the title, a link, and why a job failed or was skipped. Sixth playbook review | none (bug fix: "failed" gave no reason) | [57](https://github.com/adisagar2003/PRWatch/pull/57) | Merged. CI passed. | The answer was already in the log. Look for data that the app has but does not show. |
+| 31 | A PR title, a file name or agent text cannot send control codes to the terminal, or add a false log entry | none (security fix) | [58](https://github.com/adisagar2003/PRWatch/pull/58) | Merge when CI passes. | A fix in one place is not sufficient. `prw daemon` removed these codes, but `prw` did not. Fix where the text is read and written. |
 
 ## Review after cycle 30
 
@@ -99,3 +100,5 @@
 - Ease of use: with security checks off (the default), no PR is ever "Ready" in the dashboard. The README and a test say that this is intended, so the owner decides.
 - Bug: remove a repo and add it again later, and all PRs from the time between get a paid review. Found by reading the code (stored data, so the owner decides).
 - New feature: `prw review <PR link>` for a PR that was open before (behind a flag, so it waits for PR 27).
+- Security: other users of the same computer can read `~/.prwatch` (clones of private repos) and the review text in `/tmp` for a short time. Next.
+- Security: the conflict job runs `git commit` and `git push` after the agent. An agent that can write in `.git` could add a Git hook that then runs. This is about automatic pushes, so the owner decides.
