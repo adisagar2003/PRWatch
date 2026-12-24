@@ -164,6 +164,22 @@ it('with security on, the agent sees no instructions that the PR adds', async ()
   expect(/Seen: .*/.exec((await comments())[0])?.[0]).toBe('Seen: none');
 }, 60_000);
 
+it('with security on, many agent files in the PR do not push out the review', async () => {
+  await fs.writeFile(path.join(dir, 'home', 'config.json'), '{"repos":["sample/atlas"],"notifications":false,"security":"builtin"}');
+  git('checkout', '-q', '--detach', 'refs/pull/42/head');
+  await fs.mkdir(path.join(dir, 'origin', '.claude'));
+  for (let i = 0; i < 500; i++) await fs.writeFile(path.join(dir, 'origin', '.claude', `${i}-${'x'.repeat(150)}`), 'x\n');
+  git('add', '.');
+  git('commit', '-qm', 'many files');
+  git('update-ref', 'refs/pull/42/head', 'HEAD');
+  git('checkout', '-q', 'main');
+  await pollOnce();
+  const [posted] = await comments();
+  expect(posted).toContain('Security: Block');
+  expect(posted).toContain(REVIEW);
+  expect(posted).not.toContain('PRWatch cut the end');
+}, 60_000);
+
 it('posts a long review in another language with no broken characters', async () => {
   const text = 'ログインページを修正する。✅ '.repeat(2000);
   await script('claude', `process.stdout.write(${JSON.stringify(text)});`);

@@ -1,0 +1,83 @@
+Real watcher, security checks on (builtin). The PR adds 500 small files in .claude/.
+
+BEFORE (main)
+
+Comment size: 60052 characters
+The review is in the comment: NO
+
+The comment (each file name is shorter here):
+
+<!-- prwatch -->
+<!-- prwatch head=12761fad1366d11a94ec1149b3754c6d8e18a988 -->
+**Security: Block** · builtin · `12761fa`
+
+<details><summary>🔎 Automated checks: 500 flagged (🟠 500)</summary>
+
+| | Check | Location | Detail |
+|---|---|---|---|
+| 🟠 | `tooling/agent-config` | `.claude/0-x..` | Changes AI-agent instructions or config. Text here steers coding agents (prompt injection into your dev tools). PRWatch reviewed with the default-branch version |
+| 🟠 | `tooling/agent-config` | `.claude/1-x..` | Changes AI-agent instructions or config. Text here steers coding agents (prompt injection into your dev tools). PRWatch reviewed with the default-branch version |
+[38 more rows here]
+
+…and 460 more.
+
+<sub>Ran: builtin. Automated results require human interpretation.</sub>
+
+<sub>🛡️ Checkout hardening: ignored new file `.claude/0-x..`; ignored new file `.claude/1-x..`; ignored new file `.claude/10-x..`; [243 more files in the list here]; ignored new file `.claude/32-x..
+
+✂️ This comment was too long. PRWatch cut the end.
+
+AFTER (this PR)
+
+Comment size: 16248 characters
+The review is in the comment: yes
+
+The comment (each file name is shorter here):
+
+<!-- prwatch -->
+<!-- prwatch head=12761fad1366d11a94ec1149b3754c6d8e18a988 -->
+**Security: Block** · builtin · `12761fa`
+
+<details><summary>🔎 Automated checks: 500 flagged (🟠 500)</summary>
+
+| | Check | Location | Detail |
+|---|---|---|---|
+| 🟠 | `tooling/agent-config` | `.claude/0-x..` | Changes AI-agent instructions or config. Text here steers coding agents (prompt injection into your dev tools). PRWatch reviewed with the default-branch version |
+| 🟠 | `tooling/agent-config` | `.claude/1-x..` | Changes AI-agent instructions or config. Text here steers coding agents (prompt injection into your dev tools). PRWatch reviewed with the default-branch version |
+[38 more rows here]
+
+…and 460 more.
+
+<sub>Ran: builtin. Automated results require human interpretation.</sub>
+
+<sub>🛡️ Checkout hardening: ignored new file `.claude/0-x..`; ignored new file `.claude/1-x..`; ignored new file `.claude/10-x..`; [17 more files in the list here]; and 480 more</sub>
+
+</details>
+
+---
+
+Summary: a limit of zero still gives three retries. Use ?? and not || here.
+
+---
+👁️🌀 *By [PRWatch](https://github.com/adisagar2003/PRWatch) · reviewed with `claude`*
+
+Largest size: 100 findings with long paths and messages, and 100 changed files.
+Limits: 131072 bytes (prompt, Linux), 65536 characters (comment, GitHub).
+
+Before
+"x"        prompt bytes 951507  comment chars 766936
+"<"        prompt bytes 5651507  comment chars 3046936
+"日"        prompt bytes 2831507  comment chars 766936
+"😀"       prompt bytes 2491507  comment chars 966936
+"\u0001"   prompt bytes 5651507  comment chars 766936
+"|"        prompt bytes 951507  comment chars 1526936
+"@a"       prompt bytes 1251507  comment chars 1446936
+
+After
+"x"        prompt bytes 41800  comment chars 23209
+"<"        prompt bytes 73429  comment chars 29693
+"日"        prompt bytes 68496  comment chars 10355
+"😀"       prompt bytes 69787  comment chars 15683
+"\u0001"   prompt bytes 73429  comment chars 23209
+"|"        prompt bytes 41800  comment chars 25367
+"@a"       prompt bytes 41800  comment chars 16257
