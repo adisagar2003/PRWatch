@@ -1,0 +1,53 @@
+Real watcher, fake gh and agent, local Git repo. lineComments is on.
+
+# BEFORE (main)
+
+## Short summary, one line comment
+watcher log:
+  FAILED sample/atlas#42: agent output too short (14 chars)
+PR comment:
+  (none)
+line comments: 0
+
+## No issues
+watcher log:
+  FAILED sample/atlas#42: agent output too short (11 chars)
+PR comment:
+  (none)
+line comments: 0
+
+## Review in a markdown fence, null for "no fix"
+watcher log:
+  posted review for sample/atlas#42
+PR comment:
+  ```markdown
+  Summary: a limit of zero still gives three retries. Use ?? and not || here.
+  ```
+line comments: 0
+
+# AFTER
+
+## Short summary, one line comment
+watcher log:
+  posted review for sample/atlas#42
+  posted 1 line comment(s) for sample/atlas#42
+PR comment:
+  Found one bug.
+  
+  - `retry.js:1` A limit of zero gives three.
+line comments: 1
+
+## No issues
+watcher log:
+  posted review for sample/atlas#42
+PR comment:
+  Looks good.
+line comments: 0
+
+## Review in a markdown fence, null for "no fix"
+watcher log:
+  posted review for sample/atlas#42
+  posted 1 line comment(s) for sample/atlas#42
+PR comment:
+  Summary: a limit of zero still gives three retries. Use ?? and not || here.
+line comments: 1

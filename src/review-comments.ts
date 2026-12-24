@@ -28,12 +28,35 @@ function isComment(v: unknown): v is AgentLineComment {
   );
 }
 
+/** Agents often write null for "not used", or "./" before a path. */
+function tidy(v: unknown): unknown {
+  if (typeof v !== 'object' || v === null) return v;
+  const c = Object.fromEntries(Object.entries(v).filter(([, value]) => value !== null));
+  return typeof c.path === 'string' ? { ...c, path: c.path.replace(/^\.\//, '') } : c;
+}
+
+/** Some agents put the whole answer in one ```markdown fence. GitHub would show it as code. */
+export function unwrapMarkdown(text: string): string {
+  const inner = /^(`{3,})(?:markdown|md)[ \t]*\n([\s\S]*)\n\1$/.exec(text.trim())?.[2];
+  if (inner === undefined) return text;
+  // If a fence closes that did not open inside, the first fence is not around the whole text.
+  let open = false;
+  for (const [, tag] of inner.matchAll(/^ {0,3}`{3,}(.*)$/gm)) {
+    if (open) open = tag.trim() !== '';
+    else if (tag.trim() === '') return text;
+    else open = true;
+  }
+  return open ? text : inner.trim();
+}
+
 /** The markdown review without any prwatch-comments block, plus the valid comments from it. */
 export function splitReview(output: string): {
   summary: string; comments: AgentLineComment[]; error: string | undefined;
+  /** The agent gave a usable list. An empty list means "no issues". */
+  listed?: boolean;
 } {
   const blocks = [...output.matchAll(BLOCK)];
-  const summary = output.replace(BLOCK, '').trim();
+  const summary = unwrapMarkdown(output.replace(BLOCK, '').trim());
   if (blocks.length === 0) return { summary, comments: [], error: undefined };
   let parsed: unknown;
   try {
@@ -42,7 +65,8 @@ export function splitReview(output: string): {
     return { summary, comments: [], error: `line comments are not valid JSON: ${(e as Error).message}` };
   }
   if (!Array.isArray(parsed)) return { summary, comments: [], error: 'line comments JSON is not an array' };
-  return { summary, comments: parsed.filter(isComment).slice(0, MAX_LINE_COMMENTS), error: undefined };
+  const comments = parsed.map(tidy).filter(isComment).slice(0, MAX_LINE_COMMENTS);
+  return { summary, comments, error: undefined, listed: parsed.length === 0 || comments.length > 0 };
 }
 
 const C_ESCAPES: Record<string, string> = { a: '\x07', b: '\b', t: '\t', n: '\n', v: '\v', f: '\f', r: '\r' };

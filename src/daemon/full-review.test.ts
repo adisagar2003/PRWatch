@@ -28,7 +28,9 @@ else if (all.includes('pulls?state=open')) console.log(JSON.stringify([{
   base: { ref: 'main', sha: sha('main') },
 }]));
 else if (all.endsWith('pulls/42')) console.log(JSON.stringify({ state: 'open', mergeable: true }));
-else if (all.includes('issues/42/comments')) for (const body of comments) console.log(JSON.stringify({ login: 'me', body }));
+else if (all.includes('pulls/42/reviews')) {
+  fs.copyFileSync(args[args.indexOf('--input') + 1], path.join(dir, 'line-comments.json'));
+} else if (all.includes('issues/42/comments')) for (const body of comments) console.log(JSON.stringify({ login: 'me', body }));
 else if (all.includes('issues/comments')) console.log(fs.existsSync(path.join(dir, 'asks.txt')) ? fs.readFileSync(path.join(dir, 'asks.txt'), 'utf8') : '');
 else if (all.includes('/compare/')) {
   const diff = git('-C', origin, 'diff', 'main...refs/pull/42/head');
@@ -139,6 +141,25 @@ it('reviews the PR code, hides secrets, and posts one time for each push', async
   expect(posted).toHaveLength(2);
   expect(posted[1]).toContain('Re-review');
   expect(posted[1]).toContain('n ?? 3');
+}, 60_000);
+
+it('posts line comments with a fix, also when the summary is short', async () => {
+  await fs.writeFile(path.join(dir, 'home', 'config.json'), '{"repos":["sample/atlas"],"notifications":false,"lineComments":true}');
+  const list = [
+    { path: 'retry.js', line: 1, startLine: null, body: 'Zero gives three.', suggestion: 'export const limit = (n) => n ?? 3;' },
+    { path: 'retry.js', line: 40, body: 'Not in the diff.', suggestion: null },
+  ];
+  await script('claude', `console.log(${JSON.stringify('```markdown\nOne bug.\n```\n\n```prwatch-comments\n' + JSON.stringify(list) + '\n```')});`);
+  await pollOnce();
+  const posted = await comments();
+  expect(posted).toHaveLength(1);
+  expect(posted[0]).toContain('\nOne bug.\n\n- `retry.js:1` Zero gives three.\n- `retry.js:40` Not in the diff.\n');
+  expect(posted[0]).not.toContain('```');
+  const review = JSON.parse(await fs.readFile(path.join(dir, 'line-comments.json'), 'utf8'));
+  expect(review.comments).toEqual([{
+    path: 'retry.js', line: 1, side: 'RIGHT',
+    body: 'Zero gives three.\n\n```suggestion\nexport const limit = (n) => n ?? 3;\n```',
+  }]);
 }, 60_000);
 
 describe('a very big PR', () => {

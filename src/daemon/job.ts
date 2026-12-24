@@ -107,10 +107,16 @@ export async function runReviewJob(
     const prompt = buildPrompt(rubric, repo, pr, profile, await resolveLearnings(dir)) + (sinceSha ? reReviewNote(sinceSha) : '')
       + (lineComments ? lineCommentsNote() : '');
     const raw = (await agent.review({ cwd: dir, prompt, timeoutMs })).trim();
-    const { summary: output, comments, error } = splitReview(raw);
+    const { summary, comments, error, listed } = splitReview(raw);
     if (error) log(`${repo}#${pr.number}: ${error}`);
-    if (output.length < MIN_OUTPUT_CHARS) {
-      throw new Error(`agent output too short (${output.length} chars)`);
+    let output = summary;
+    if (summary.length < MIN_OUTPUT_CHARS) {
+      if (!listed || (summary === '' && comments.length === 0)) {
+        throw new Error(`agent output too short (${summary.length} chars)`);
+      }
+      // GitHub can refuse a line comment, so a short summary also lists each issue.
+      output = [summary, comments.map((c) => `- \`${c.path}:${c.line}\` ${c.body.trim().replace(/\s+/g, ' ')}`).join('\n')]
+        .filter(Boolean).join('\n\n');
     }
     if (!(await forge.isOpen(repo, pr.number))) {
       log(`skip ${repo}#${pr.number}: closed or merged while the review ran`);

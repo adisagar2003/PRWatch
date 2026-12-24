@@ -37,6 +37,21 @@ describe('splitReview', () => {
     ]);
   });
 
+  it('accepts null for a field that is not used', () => {
+    const json = '[{"path":"./a.ts","line":2,"startLine":null,"body":"x","suggestion":null}]';
+    expect(splitReview('# S' + block(json)).comments).toEqual([{ path: 'a.ts', line: 2, body: 'x' }]);
+  });
+
+  it('takes the whole review out of a markdown fence, so it does not show as code', () => {
+    const review = '# Summary\nUse this:\n```js\nn ?? 3\n```\nDone.';
+    expect(splitReview('```markdown\n' + review + '\n```' + block('[]')).summary).toBe(review);
+    expect(splitReview('````md\n' + review + '\n````').summary).toBe(review);
+    // These start and end with a fence, but it is not one fence around the whole review.
+    for (const text of ['```markdown\n# Old\n```\nis now\n```markdown\n# New\n```', '```js\nn ?? 3\n```']) {
+      expect(splitReview(text).summary).toBe(text);
+    }
+  });
+
   it(`caps the count at ${MAX_LINE_COMMENTS}`, () => {
     const many = Array.from({ length: MAX_LINE_COMMENTS + 5 }, (_, i) => ({ path: 'a.ts', line: i + 1, body: 'b' }));
     expect(splitReview('# S' + block(JSON.stringify(many))).comments).toHaveLength(MAX_LINE_COMMENTS);
