@@ -1,0 +1,48 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { poll } from './loop.js';
+
+let tmp: string;
+beforeEach(async () => {
+  tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'prw-poll-'));
+  process.env.PRWATCH_HOME = tmp;
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(async () => {
+  vi.restoreAllMocks();
+  delete process.env.PRWATCH_HOME;
+  await fs.rm(tmp, { recursive: true, force: true });
+});
+// No repos, so a poll never calls gh.
+const config = (text: string) => fs.writeFile(path.join(tmp, 'config.json'), text);
+const good = '{"repos": [], "pollIntervalMinutes": 2}';
+
+it('survives a broken config, reports it once, and recovers', async () => {
+  const log = vi.fn();
+  await config(good);
+  let last = await poll(log);
+  expect(last).toEqual({ waitMs: 120_000 });
+
+  await config('{"repos": [oops');
+  last = await poll(log, last);
+  expect(last.waitMs).toBe(120_000);
+  expect(last.problem).toMatch(/invalid config/);
+  last = await poll(log, last);
+  expect(log).toHaveBeenCalledTimes(1);
+  expect(console.error).toHaveBeenCalledTimes(1);
+
+  await config(good);
+  last = await poll(log, last);
+  expect(last).toEqual({ waitMs: 120_000 });
+  expect(log).toHaveBeenLastCalledWith('polling again');
+});
+
+it('survives a broken state file and never overwrites it', async () => {
+  await config(good);
+  const state = path.join(tmp, 'state.json');
+  await fs.writeFile(state, '{broken');
+  expect((await poll(vi.fn())).problem).toMatch(/invalid state/);
+  expect(await fs.readFile(state, 'utf8')).toBe('{broken');
+});
