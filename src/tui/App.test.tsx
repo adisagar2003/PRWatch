@@ -195,6 +195,16 @@ it('shows a repo that prwatch cannot read', async () => {
   unmount();
 });
 
+it('says when the watcher still has the code from before an update', async () => {
+  vi.stubEnv('HOME', tmp); // No service.
+  await seed(); // A check one moment ago, and no socket: this is version 1.2.0.
+  const { lastFrame, unmount } = app();
+  await settle();
+  expect(plain(lastFrame())).toContain('⚠ The watcher is an old version. Stop it, then run: prw daemon');
+  unmount();
+  vi.unstubAllEnvs();
+});
+
 describe('App dashboard', () => {
   it('shows a status box and a reviews box', async () => {
     await seed();

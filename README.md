@@ -46,6 +46,13 @@ npm install -g https://github.com/adisagar2003/PRWatch/releases/download/v1.2.0/
 
 PRWatch ships as a GitHub release. It is not on the npm registry, so install it from this URL. [All releases](https://github.com/adisagar2003/PRWatch/releases)
 
+## Update
+
+1. Run the install command again.
+2. Restart the watcher. It has the old code until then. For the service, run `prw service install`. Or stop `prw daemon` and start it again.
+
+If you forget step 2, `prw` and the dashboard tell you.
+
 ## Use
 
 ```sh

@@ -47,7 +47,18 @@
 | 41 | With security checks on, many agent files in a PR no longer push the review out of the comment | none (security fix) | [68](https://github.com/adisagar2003/PRWatch/pull/68) | Merged. CI passed. | The lists of findings had a limit, but the list of changed files did not. Test each list with thousands of items. My first fix limited only the paths. A test with long messages showed that the messages also need a limit. |
 | 42 | A one-click fix goes on the correct line, also when the agent counts lines wrong. If the place is not clear, the comment has no fix | none (bug fix; `lineComments` is off by default) | [69](https://github.com/adisagar2003/PRWatch/pull/69) | Merged. CI passed. | PRWatch checked that a line is in the diff, but not that it is the line that the agent meant. For data from the agent, also check the meaning, not only the format. |
 | 43 | A lost network or a GitHub problem no longer loses a review. PRWatch waits, and then posts the review that it already has | none (bug fix) | [70](https://github.com/adisagar2003/PRWatch/pull/70) | Merged. CI passed. | All earlier watcher tests had a network. A laptop sleeps, so test each step also without a network. |
-| 44 | `npm pack` always builds the current code. Before, a release could have no `prw` command, or old code without the security fixes. Release steps in `docs/RELEASE.md` | none (bug fix) | [71](https://github.com/adisagar2003/PRWatch/pull/71) | Merge when CI passes. | All tests ran the source code. Users run the package. Install the package and run the watcher tests on it. |
+| 44 | `npm pack` always builds the current code. Before, a release could have no `prw` command, or old code without the security fixes. Release steps in `docs/RELEASE.md` | none (bug fix) | [71](https://github.com/adisagar2003/PRWatch/pull/71) | Merged. CI passed. | All tests ran the source code. Users run the package. Install the package and run the watcher tests on it. |
+| 45 | After an update, `prw` and the dashboard say when the watcher still runs the old code, and what to do. Ninth playbook review | none (bug fix) | [72](https://github.com/adisagar2003/PRWatch/pull/72) | Merge when CI passes. | An update is not complete when the files are new. The old program still ran, with the old security problems, and the app showed "daemon up". Test the update from the last release. My first version showed a false message on a system with no local socket. A review of the diff before the merge found it. |
+
+## Review after cycle 45
+
+| Found | Evidence | Playbook change |
+|---|---|---|
+| Tests of the source did not show what users get. | Cycle 44: the package could have no program, or old code. Cycle 45: after an update, the old code still ran. | Also test the update from the last release. |
+| "Make each `gh` call fail" works. | Cycle 43: a lost network lost a finished review. | Keep it. |
+| "Test the repair too" works. | Cycle 45: after the restart, Refresh still showed the old message for 60 seconds. Found before the merge. It is the same cause as in cycle 37. | Name the cause: the dashboard keeps its data for 60 seconds. |
+| "Put a new import last" did not stop conflicts. | Cycle 42: an import line was again in conflict with PR 26. Moving the code to another file fixed it, and step 6 already says this. | Removed. |
+| Users do not have these fixes yet. | All changes in this loop are newer than release v1.2.0. | Next: write the release notes, so that the owner can publish quickly. |
 
 ## Review after cycle 40
 
