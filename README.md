@@ -207,6 +207,8 @@ Watching a public repo means running your agent against untrusted input: the PR 
 
 prwatch fences the PR title/description inside `<untrusted-pr-content>` tags in the prompt sent to your agent, but this cannot prevent an agent from reading attacker-added files in the checkout itself — that mitigation must come from your agent's own permission model.
 
+Before PRWatch posts a comment, it removes secrets in common formats, such as private keys and GitHub, AWS or OpenAI tokens. It cannot find encoded or unusual secrets.
+
 prwatch's own settings files (`.prwatch/rubric.md`, `.prwatch/learnings.md`) are read from the default branch, not the PR checkout, so a PR can't edit them to change its review or symlink them to a local secret.
 
 ## State

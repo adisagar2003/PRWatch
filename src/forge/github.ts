@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { runCommand } from '../run-command.js';
+import { hideSecrets } from '../security/hide.js';
 import type { ForgeAdapter, LineComment, PR, PRComment } from './types.js';
 
 export const MARKER = '<!-- prwatch -->';
@@ -147,7 +148,7 @@ export class GitHubForge implements ForgeAdapter {
 
   async postComment(repo: string, pr: number, body: string): Promise<void> {
     const file = path.join(os.tmpdir(), `prwatch-comment-${pr}-${process.pid}.md`);
-    await fs.writeFile(file, body);
+    await fs.writeFile(file, hideSecrets(body));
     try {
       await this.exec('gh', ['pr', 'comment', String(pr), '--repo', repo, '--body-file', file]);
     } finally {
@@ -177,7 +178,7 @@ export class GitHubForge implements ForgeAdapter {
         ...(c.startLine !== undefined && c.startLine < c.line
           ? { start_line: c.startLine, start_side: 'RIGHT' }
           : {}),
-        body: c.body,
+        body: hideSecrets(c.body),
       })),
     };
     const file = path.join(os.tmpdir(), `prwatch-review-${pr}-${process.pid}.json`);
