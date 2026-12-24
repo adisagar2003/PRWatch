@@ -49,6 +49,20 @@ it('counts a recent check, because a watcher from an old version has no socket',
   expect(await snapshot()).not.toHaveProperty('noReviews');
 });
 
+it('says when the watcher is an old version, and Refresh works after the restart', async () => {
+  vi.stubEnv('HOME', tmp);
+  await lastTick(1);
+  const { server, url } = await serve();
+  try {
+    const get = async () => (await fetch(url + 'api')).json();
+    expect((await get()).warnings).toEqual(['The watcher is an old version. Stop it, then run: prw daemon']);
+    await startWatcher();
+    expect((await get()).warnings).toEqual([]);
+  } finally {
+    server.close();
+  }
+});
+
 it('says what to fix when the watcher runs but cannot review, until it works again', async () => {
   await startWatcher();
   const log = createLogger();

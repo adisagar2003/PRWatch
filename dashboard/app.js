@@ -921,7 +921,7 @@ function draw() {
   const stopped = data?.repos.length && !data.problem ? data.noReviews : '';
   const warnings = [error, stopped, ...(data?.warnings || [])]
     .filter(Boolean)
-    .map((msg) => '<div class="notice" role="alert">' + esc(msg).replace(/: (prw daemon)$/, ': <code>$1</code>') + '</div>')
+    .map((msg) => '<div class="notice" role="alert">' + esc(msg).replace(/: (prw (?:daemon|service install))$/, ': <code>$1</code>') + '</div>')
     .join('');
   if (!data) {
     el.innerHTML =

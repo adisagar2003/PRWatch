@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { ghProblem } from '../forge/github.js';
 import { parseLog, tailLog, type LogEntry } from '../daemon/log.js';
-import { checkedRecently, watcherRuns } from '../daemon/one-watcher.js';
+import { checkedRecently, oldWatcher, watcherRuns } from '../daemon/one-watcher.js';
 import { pollProblem } from '../daemon/repo-problem.js';
 import { runCommand } from '../run-command.js';
 import { loadConfig, settingProblems } from '../config.js';
@@ -123,6 +123,8 @@ export async function snapshot() {
   const open: ReturnType<typeof summarize>[] = [];
   const merged: ReturnType<typeof mergedRow>[] = [];
   const warnings = settingProblems(config);
+  const old = await oldWatcher(local.lastTickAt, config.pollIntervalMinutes);
+  if (old) warnings.push(old);
   const failed: string[] = [];
   const load = (repo: string) => Promise.allSettled([
     list<Pull>(repo, 'OPEN', since),

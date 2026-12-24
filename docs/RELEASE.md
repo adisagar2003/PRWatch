@@ -20,4 +20,6 @@ Users install PRWatch from a file on a GitHub release. They get no change from `
    gh release create v1.3.0 prwatch-1.3.0.tgz --target main --title "PRWatch 1.3.0" --generate-notes
    ```
 
+   In the release notes, tell users to restart the watcher. See "Update" in `README.md`.
+
 4. Put the new version in the install command in `README.md` and `web/index.html`, and merge.
