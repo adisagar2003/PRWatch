@@ -3,7 +3,7 @@ import type { SecurityEvidence, SecurityMode } from '../security/types.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { ForgeAdapter, PR } from '../forge/types.js';
-import { SignedOutError, type AgentAdapter } from '../agents/index.js';
+import { AgentUnavailableError, type AgentAdapter } from '../agents/index.js';
 import type { ReviewProfile } from '../config.js';
 import { resolveRubric } from '../rubric.js';
 import { buildPrompt, reReviewNote, lineCommentsNote } from '../prompt.js';
@@ -127,7 +127,7 @@ export async function runReviewJob(
     }
     return 'posted';
   } catch (e) {
-    if (e instanceof SignedOutError) throw e; // Not the PR's fault, so it must not count as a failure.
+    if (e instanceof AgentUnavailableError) throw e; // Not the PR's fault, so it must not count as a failure.
     log(`FAILED ${repo}#${pr.number}: ${(e as Error).message}`);
     return 'failed';
   } finally {
