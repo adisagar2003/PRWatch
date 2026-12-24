@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  splitReview, commentableLines, keepInDiff, formatCommentBody, MAX_LINE_COMMENTS,
+  splitReview, commentableLines, keepInDiff, onTheRightLine, formatCommentBody, MAX_LINE_COMMENTS,
 } from './review-comments.js';
 
 const block = (json: string) => `\n\n\`\`\`prwatch-comments\n${json}\n\`\`\`\n`;
@@ -83,13 +83,13 @@ deleted file mode 100644
 describe('commentableLines', () => {
   it('collects new-side line numbers of added and context lines per file', () => {
     const m = commentableLines(DIFF);
-    expect([...m.get('src/a.ts')!].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 21, 22]);
+    expect([...m.get('src/a.ts')!]).toEqual([[1, 'keep1'], [2, 'new2'], [3, 'new3'], [4, 'keep4'], [21, 'ctx21'], [22, 'added22']]);
     expect(m.has('gone.ts')).toBe(false);
   });
 
   it('does not mistake a removed "-- x" then added "++ y" inside a hunk for a file header', () => {
     const d = 'diff --git a/q.sql b/q.sql\n--- a/q.sql\n+++ b/q.sql\n@@ -1,2 +1,2 @@\n--- old\n+++ new\n ctx\n';
-    expect([...commentableLines(d).entries()]).toEqual([['q.sql', new Set([1, 2])]]);
+    expect([...commentableLines(d).entries()]).toEqual([['q.sql', new Map([[1, '++ new'], [2, 'ctx']])]]);
   });
 
   it('reads paths git quotes or tab-terminates, so those files still get comments', () => {
@@ -107,6 +107,39 @@ describe('keepInDiff', () => {
     const split = { path: 'src/a.ts', line: 21, startLine: 4, body: 'spans hunks' };
     const otherFile = { path: 'nope.ts', line: 1, body: 'b' };
     expect(keepInDiff([ok, outside, split, otherFile], m)).toEqual({ kept: [ok], dropped: 3 });
+  });
+});
+
+describe('onTheRightLine', () => {
+  const file = ['function a() {', '  const x = 1;', '  const y = 2;', '  return x + y;', '}', 'function b() {', '  const x = 1;', '}'];
+  const diff = commentableLines(`diff --git a/a.ts b/a.ts\n--- /dev/null\n+++ b/a.ts\n@@ -0,0 +1,8 @@\n${file.map((l) => `+${l}`).join('\n')}\n`);
+  const at = (c: object) => {
+    const { line, startLine, suggestion } = onTheRightLine({ path: 'a.ts', line: 1, body: 'b', suggestion: 'fix', ...c }, diff);
+    return [startLine, line, suggestion];
+  };
+
+  it('moves a comment to the code that the agent named', () => {
+    expect(at({ line: 3, code: '  const y = 2;' })).toEqual([undefined, 3, 'fix']);
+    expect(at({ line: 5, code: 'const y = 2;' })).toEqual([undefined, 3, 'fix']);
+    expect(at({ line: 900, code: '\tconst y = 2;\r\n' })).toEqual([undefined, 3, 'fix']);
+    expect(at({ startLine: 4, line: 5, code: '  const y = 2;\n  return x + y;' })).toEqual([3, 4, 'fix']);
+  });
+
+  it('has no fix when the place is not clear, so one click cannot break other code', () => {
+    expect(at({ line: 4, code: 'const x = 1;' })).toEqual([undefined, 4, undefined]); // On two lines.
+    expect(at({ line: 4, code: 'const z = 3;' })).toEqual([undefined, 4, undefined]); // On no line.
+    // The number is correct, so it does not matter that the text is there two times.
+    expect(at({ line: 7, code: 'const x = 1;' })).toEqual([undefined, 7, 'fix']);
+  });
+
+  it('has no fix when the code has more or fewer lines than the range', () => {
+    expect(at({ line: 3, code: '  const y = 2;\n  return x + y;' })).toEqual([undefined, 3, undefined]);
+    expect(at({ startLine: 1, line: 5, code: 'function a() {' })).toEqual([1, 5, undefined]);
+  });
+
+  it('trusts the number when the agent gives no code', () => {
+    for (const code of [undefined, '', '  ', 7]) expect(at({ line: 4, code })).toEqual([undefined, 4, 'fix']);
+    expect(at({ path: 'other.ts', line: 4, code: 'x' })).toEqual([undefined, 4, 'fix']); // keepInDiff drops it.
   });
 });
 

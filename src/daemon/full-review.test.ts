@@ -47,6 +47,12 @@ else if (all.startsWith('pr comment')) {
 } else { console.error('fake gh: unexpected ' + all); process.exit(1); }
 `;
 const REVIEW = 'Summary: a limit of zero still gives three retries. Use ?? and not || here.';
+const CODE = `export function run(n) {
+  const limit = n || 3;
+  const wait = 100;
+  return { limit, wait };
+}
+`;
 
 let dir: string;
 let child: ChildProcess | undefined;
@@ -472,6 +478,22 @@ describe('a very big PR', () => {
     expect(review).not.toContain('@octocat');
   }, 60_000);
 });
+
+it('puts a fix on the correct line when the agent counts wrong', async () => {
+  await fs.writeFile(path.join(dir, 'home', 'config.json'), '{"repos":["sample/atlas"],"notifications":false,"lineComments":true}');
+  await push(CODE);
+  const list = [
+    { path: 'retry.js', line: 3, code: 'const limit = n || 3;', body: 'Zero gives three.', suggestion: '  const limit = n ?? 3;' },
+    { path: 'retry.js', line: 4, code: 'return retry(limit);', body: 'Not in this file.', suggestion: '  return retry(limit, 0);' },
+  ];
+  await script('claude', `console.log(${JSON.stringify(REVIEW + '\n\n```prwatch-comments\n' + JSON.stringify(list) + '\n```')});`);
+  await pollOnce();
+  const review = JSON.parse(await fs.readFile(path.join(dir, 'line-comments.json'), 'utf8'));
+  expect(review.comments).toEqual([
+    { path: 'retry.js', line: 2, side: 'RIGHT', body: 'Zero gives three.\n\n```suggestion\n  const limit = n ?? 3;\n```' },
+    { path: 'retry.js', line: 4, side: 'RIGHT', body: 'Not in this file.' },
+  ]);
+}, 60_000);
 
 it('answers a question one time, and notifies nobody', async () => {
   await fs.writeFile(path.join(dir, 'home', 'config.json'), '{"repos":["sample/atlas"],"notifications":false,"chat":true}');
