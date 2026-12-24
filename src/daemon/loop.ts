@@ -15,7 +15,7 @@ import { runReviewJob } from './job.js';
 import { runConflictJob } from './conflict.js';
 import { selectChatRequests, runChatJob } from './chat.js';
 import { createLogger } from './log.js';
-import { reportFailure, reportSuccess, type RepoProblems } from './repo-problem.js';
+import { POLL_FAILED, POLL_WORKS, reportFailure, reportSuccess, type RepoProblems } from './repo-problem.js';
 import { claimWatcher } from './one-watcher.js';
 import { startMessage, withTerminal } from './terminal.js';
 import { killActiveProcessGroups } from '../run-command.js';
@@ -223,13 +223,13 @@ export async function poll(
       notify,
       repoProblems,
     });
-    if (last.problem) log('polling again');
+    if (last.problem) log(POLL_WORKS);
     return { waitMs, ...keep() };
   } catch (e) {
     const problem = (e as Error).message;
     // Report a problem once, not on every poll until it is fixed.
     if (problem !== last.problem) {
-      log(`poll failed, will retry: ${problem}`);
+      log(POLL_FAILED + problem);
       // A terminal already shows the log line above. A service needs the reason in its error output.
       const reason = process.stdout.isTTY ? '' : `prwatch: ${problem}\n`;
       console.error(`${reason}Still running. Fix the problem and prwatch will continue.`);

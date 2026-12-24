@@ -18,7 +18,8 @@
 | 12 | A stop during a job no longer breaks the next run. The fake full review is now a test | none (bug fix) | [39](https://github.com/adisagar2003/PRWatch/pull/39) | Merged. CI passed. | Check that a "does not contain" test can fail. The first version read the wrong output. |
 | 13 | The terminal app names a repo that PRWatch cannot read, and the log reports it once | none (bug fix) | [40](https://github.com/adisagar2003/PRWatch/pull/40) | Merged. CI passed. | The app said that it watched the broken repo. Check what each screen says during a failure. |
 | 14 | Only one watcher runs at a time | none (bug fix) | [41](https://github.com/adisagar2003/PRWatch/pull/41) | Merged. CI passed. | The cycle 12 fix made this bug worse: the second watcher deleted the clone of the first. Before a delete, ask who else uses the folder. |
-| 15 | PRWatch waits when the agent is at its usage limit. Third playbook review | none (bug fix) | [42](https://github.com/adisagar2003/PRWatch/pull/42) | Merge when CI passes. | A small local server lets the real `codex` show its real error, with no login. |
+| 15 | PRWatch waits when the agent is at its usage limit. Third playbook review | none (bug fix) | [42](https://github.com/adisagar2003/PRWatch/pull/42) | Merged. CI passed. | A small local server lets the real `codex` show its real error, with no login. |
+| 16 | The terminal app shows the true watcher status, and why it waits | none (bug fix) | [43](https://github.com/adisagar2003/PRWatch/pull/43) | Merge when CI passes. | Ask the running program for its status. Do not guess it from an old time. |
 
 ## Review after cycle 15
 
@@ -52,5 +53,4 @@
 - Security: conflict resolution also loads settings from the PR checkout (automatic pushes, so the owner decides).
 - Review quality: a second pass that tries to disprove each finding (uses more agent calls, so the owner decides).
 - Bug: after 3 failed reviews, a PR is never reviewed again, even after a new push (stored data, so the owner decides).
-- Bug (from the code, not tested): while the agent is signed out or at its limit, the terminal app says "daemon stopped", because no check is complete.
 - Bug: in a narrow terminal, one letter of the welcome text is missing.

@@ -4,7 +4,8 @@ import { BBox, Segs, Spinner, cell, dot, fitSegs, theme, type Seg } from './btop
 import { DAY_MS, ago, duration, inWindow, recentReviews, tally } from './data.js';
 import { loadState, type ReviewRecord, type State } from '../state.js';
 import { tailLog, parseLog, type LogEntry } from '../daemon/log.js';
-import { repoProblem } from '../daemon/repo-problem.js';
+import { watcherRuns } from '../daemon/one-watcher.js';
+import { pollProblem, repoProblem } from '../daemon/repo-problem.js';
 import { ghProblem } from '../forge/github.js';
 import { getAgent, type AgentAuth } from '../agents/index.js';
 import type { Config } from '../config.js';
@@ -17,6 +18,8 @@ export interface DaemonData {
   state: State | null;
   entries: LogEntry[];
   error: string | null;
+  /** The watcher runs now. It may not have completed a check yet. */
+  up: boolean;
   /** What to fix in gh; undefined = ready, null = still checking. */
   gh: string | undefined | null;
   agentAuth: AgentAuth | null;
@@ -27,6 +30,7 @@ export function useDaemonData(agent: Config['agent']): DaemonData {
   const [state, setState] = useState<State | null>(null);
   const [entries, setEntries] = useState<LogEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [up, setUp] = useState(false);
   const [gh, setGh] = useState<string | undefined | null>(null);
   const [agentAuth, setAgentAuth] = useState<AgentAuth | null>(null);
 
@@ -57,6 +61,7 @@ export function useDaemonData(agent: Config['agent']): DaemonData {
           setError(null);
         })
         .catch((e) => alive && setError((e as Error).message));
+      watcherRuns().then((yes) => alive && setUp(yes));
       tailLog(1000)
         .then((l) => alive && setEntries(parseLog(l)))
         .catch(() => {});
@@ -69,7 +74,7 @@ export function useDaemonData(agent: Config['agent']): DaemonData {
     };
   }, []);
 
-  return { state, entries, error, gh, agentAuth };
+  return { state, entries, error, up, gh, agentAuth };
 }
 
 /** Check now, and again until it is ready, so a fix in another terminal shows here. */
@@ -91,9 +96,10 @@ function untilReady(check: () => Promise<{ ready: boolean; show: () => void }>):
 
 export const reviewsOf = (data: DaemonData): ReviewRecord[] => recentReviews(data.state?.history ?? []);
 
-export function isRunning(state: State | null, config: Config, now: Date): boolean {
+/** A recent check also counts, because a watcher from an old version has no socket. */
+export function isRunning({ up, state }: DaemonData, config: Config, now: Date): boolean {
   const t = state?.lastTickAt;
-  return !!t && now.getTime() - Date.parse(t) < config.pollIntervalMinutes * 60_000 + 30_000;
+  return up || !!t && now.getTime() - Date.parse(t) < config.pollIntervalMinutes * 60_000 + 30_000;
 }
 
 export function Dashboard({
@@ -125,7 +131,7 @@ export function problem(config: Config, data: DaemonData): string | undefined {
   const a = data.agentAuth;
   if (a === 'missing') return `${config.agent} is not installed → press a to choose another`;
   if (a === 'not-authed') return `${config.agent} is not logged in → ${getAgent(config.agent).loginHint ?? `log in to ${config.agent}`}`;
-  return repoProblem(data.entries, config.repos);
+  return (data.up && pollProblem(data.entries)) || repoProblem(data.entries, config.repos);
 }
 
 // ── status ───────────────────────────────────────────────────────────────────
@@ -134,13 +140,13 @@ function StatusBox({ config, data, width, height, now }: {
 }) {
   const inner = width - 4;
   const lastTick = data.state?.lastTickAt ?? null;
-  const running = isRunning(data.state, config, now);
+  const running = isRunning(data, config, now);
   const a = data.agentAuth;
   const sep: Seg = { text: '   ', color: theme.dim };
 
   const health: Seg[] = [
-    dot(lastTick === null ? false : running),
-    { text: lastTick === null ? ' daemon not started' : running ? ' daemon up' : ` daemon stopped ${ago(lastTick, now)} ago`, color: theme.text },
+    dot(running),
+    { text: running ? ' daemon up' : lastTick === null ? ' daemon not started' : ` daemon stopped ${ago(lastTick, now)} ago`, color: theme.text },
     sep,
     dot(data.gh === null ? null : data.gh === undefined),
     { text: ' gh', color: theme.text },
@@ -155,7 +161,8 @@ function StatusBox({ config, data, width, height, now }: {
     { text: config.autoResolveConflicts ? 'on' : 'off', color: config.autoResolveConflicts ? theme.ok : theme.dim },
   ];
 
-  const active = data.state?.active ?? null;
+  // A watcher that was stopped during a review leaves its job here.
+  const active = (running && data.state?.active) || null;
   const fix = problem(config, data);
   const t = tally(inWindow(data.state?.history ?? [], now, DAY_MS));
 
@@ -173,7 +180,7 @@ function StatusBox({ config, data, width, height, now }: {
         </Text>
       ) : (
         <Text color={theme.dim} wrap="truncate">
-          {lastTick === null ? 'run `prw daemon` (or press i to install it as a service) to start watching'
+          {!running && lastTick === null ? 'run `prw daemon` (or press i to install it as a service) to start watching'
             : running ? `waiting for new PRs on ${config.repos.length} repo${config.repos.length === 1 ? '' : 's'} · checks every ${config.pollIntervalMinutes}m`
               : 'the daemon is not running · start it with `prw daemon`'}
         </Text>

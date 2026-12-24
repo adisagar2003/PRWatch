@@ -5,7 +5,9 @@ import path from 'node:path';
 import React from 'react';
 import { render } from 'ink-testing-library';
 import { App } from './App.js';
+import type { Server } from 'node:net';
 import { DEFAULT_CONFIG } from '../config.js';
+import { claimWatcher } from '../daemon/one-watcher.js';
 import type { AgentAuth } from '../agents/index.js';
 
 let tmp: string;
@@ -57,6 +59,59 @@ async function seed(extra: Record<string, unknown> = {}) {
 const app = (over = {}, open = vi.fn()) => ({
   open,
   ...render(<App initialConfig={{ ...DEFAULT_CONFIG, repos: ['a/b'], ...over }} open={open} />),
+});
+
+describe('status of the watcher', () => {
+  const limit = `[${iso(0)}] daemon started\n[${iso(0)}] poll failed, will retry: claude is at its usage limit until 3pm\n`;
+  const writeLog = async (text: string) => {
+    await fs.mkdir(path.join(tmp, 'logs'));
+    await fs.writeFile(path.join(tmp, 'logs', 'daemon.log'), text);
+  };
+
+  it('is up, with the reason, when the watcher waits for the agent', async () => {
+    await writeLog(limit);
+    const socket = await claimWatcher(); // As the running watcher does. It has not completed a check.
+    const { lastFrame, unmount } = app();
+    try {
+      await settle();
+      expect(plain(lastFrame())).toContain('● daemon up');
+      expect(plain(lastFrame())).toContain('⚠ claude is at its usage limit until 3pm');
+      expect(plain(lastFrame())).not.toContain('to start watching');
+    } finally {
+      unmount();
+      (socket as Server).close();
+    }
+  });
+
+  it('hides the reason after the watcher works again, or stops', async () => {
+    await writeLog(limit);
+    const { lastFrame, unmount } = app();
+    await settle();
+    expect(plain(lastFrame())).toContain('daemon not started');
+    expect(plain(lastFrame())).not.toContain('usage limit');
+    unmount();
+
+    const socket = await claimWatcher();
+    await fs.appendFile(path.join(tmp, 'logs', 'daemon.log'), `[${iso(0)}] polling again\n`);
+    const again = app();
+    try {
+      await settle();
+      expect(plain(again.lastFrame())).toContain('● daemon up');
+      expect(plain(again.lastFrame())).not.toContain('usage limit');
+    } finally {
+      again.unmount();
+      (socket as Server).close();
+    }
+  });
+
+  it('does not show a review as running after the watcher stopped', async () => {
+    await seed({ lastTickAt: iso(60), active: { repo: 'a/b', pr: 9, title: 'Old', kind: 'review', startedAt: iso(50), rereview: false } });
+    const { lastFrame, unmount } = app();
+    await settle();
+    expect(plain(lastFrame())).toContain('daemon stopped');
+    expect(plain(lastFrame())).not.toContain('reviewing a/b#9');
+    unmount();
+  });
 });
 
 it('shows a repo that prwatch cannot read', async () => {
