@@ -64,6 +64,14 @@ describe('reReviewNote', () => {
     expect(reReviewNote('abc123')).toContain('git merge-base --is-ancestor abc123 HEAD');
     expect(reReviewNote('abc123')).toMatch(/full diff/);
   });
+
+  it('gives one command when the base branch changed too', () => {
+    const n = reReviewNote('abc123', 'def456');
+    expect(n).toContain('already reviewed at commit abc123');
+    expect(n).toContain('git diff def456 HEAD');
+    expect(n).not.toContain('git diff abc123');
+    expect(n).not.toContain('is-ancestor');
+  });
 });
 
 describe('buildConflictPrompt', () => {

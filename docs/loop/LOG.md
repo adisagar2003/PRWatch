@@ -28,7 +28,8 @@
 | 22 | A short review is posted, and a fenced review does not show as code | none (bug fix) | [49](https://github.com/adisagar2003/PRWatch/pull/49) | Merged. CI passed. | Send many kinds of agent output through the real watcher. The good case passed; three other kinds lost or spoiled a paid review. |
 | 23 | The dashboard loads many repos faster, and says what is broken | none (bug fix) | [50](https://github.com/adisagar2003/PRWatch/pull/50) | Merged. CI passed. | Test with 8 repos, not 1. Slow loading does not show with one repo. |
 | 24 | The agent sees the right diff when a PR does not target the default branch, or is old | none (bug fix) | [51](https://github.com/adisagar2003/PRWatch/pull/51) | Merged. CI passed. | Run the commands that a prompt gives. The fake repo had no default branch, so the full test could not show this bug. |
-| 25 | "Update branch" or a rebase does not start a new paid review. Fifth playbook review | none (bug fix) | [52](https://github.com/adisagar2003/PRWatch/pull/52) | Merge when CI passes. | List what a user does on GitHub, and count the agent runs for each action. |
+| 25 | "Update branch" or a rebase does not start a new paid review. Fifth playbook review | none (bug fix) | [52](https://github.com/adisagar2003/PRWatch/pull/52) | Merged. CI passed. | List what a user does on GitHub, and count the agent runs for each action. |
+| 26 | A re-review after "Update branch" or a rebase gets only the new work | none (bug fix) | [53](https://github.com/adisagar2003/PRWatch/pull/53) | Merge when CI passes. | Git can do this work: `git merge-tree` puts the old version on the new base branch. |
 
 ## Review after cycle 25
 
@@ -82,4 +83,3 @@
 - Review quality: a second pass that tries to disprove each finding (uses more agent calls, so the owner decides).
 - Bug: after 3 failed reviews, a PR is never reviewed again, even after a new push (stored data, so the owner decides).
 - Ease of use: with security checks off (the default), no PR is ever "Ready" in the dashboard. The README and a test say that this is intended, so the owner decides.
-- Review quality: after "Update branch" and one new commit, the re-review diff also shows the work from the base branch. The prompt tells the agent to ignore it.

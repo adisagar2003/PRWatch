@@ -117,16 +117,39 @@ async function ownChange(dir: string, commit: string, git: Git): Promise<string>
   return diff.replace(/^index .*$/gm, '').replace(/^@@ -[\d,]+ \+[\d,]+ @@/gm, '@@');
 }
 
+/** The clone is shallow, so get an old commit, and its history back to the base branch. */
+async function fetchCommit(dir: string, commit: string, git: Git): Promise<void> {
+  // After a rebase, the old commit is not in the clone.
+  await git(['cat-file', '-e', commit], dir)
+    .catch(() => git(['fetch', '--depth', '50', 'origin', commit], dir));
+  await git(['merge-base', DIFF_BASE, commit], dir)
+    .catch(() => git(['fetch', '--deepen=1000', 'origin', commit], dir));
+}
+
 /** Whether the PR changes the same lines as it did at the commit `since`, such as after "Update branch". */
 export async function sameChange(dir: string, since: string, git: Git = defaultGit): Promise<boolean> {
   try {
-    // After a rebase, the old commit is not in the clone.
-    await git(['cat-file', '-e', since], dir)
-      .catch(() => git(['fetch', '--depth', '50', 'origin', since], dir));
-    await git(['merge-base', DIFF_BASE, since], dir)
-      .catch(() => git(['fetch', '--deepen=1000', 'origin', since], dir));
+    await fetchCommit(dir, since, git);
     return (await ownChange(dir, since, git)) === (await ownChange(dir, 'HEAD', git));
   } catch {
     return false; // Not sure, so review it.
+  }
+}
+
+/**
+ * The version of the PR at the commit `since`, on top of the base branch that the PR has now. A diff
+ * from this commit to HEAD shows only the new work of the author. Undefined = compare with `since`.
+ */
+export async function onNewBase(dir: string, since: string, git: Git = defaultGit): Promise<string | undefined> {
+  try {
+    await fetchCommit(dir, since, git);
+    const base = async (commit: string) => (await git(['merge-base', DIFF_BASE, commit], dir)).trim();
+    const now = await base('HEAD');
+    if (now === await base(since)) return undefined;
+    // This fails if the two conflict, or if Git is older than 2.38.
+    const tree = (await git(['merge-tree', '--write-tree', now, since], dir)).trim();
+    return (await git([...IDENTITY, 'commit-tree', tree, '-p', now, '-m', 'reviewed version'], dir)).trim();
+  } catch {
+    return undefined;
   }
 }
