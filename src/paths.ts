@@ -13,7 +13,13 @@ export const learningsPath = (): string => path.join(prwatchHome(), 'learnings.m
 export const cacheDir = (): string => path.join(prwatchHome(), 'cache');
 export const logsDir = (): string => path.join(prwatchHome(), 'logs');
 
+/** Only this user. The folders hold the code of private repos. */
+const PRIVATE = 0o700;
+
 export async function ensureDirs(): Promise<void> {
-  await fs.mkdir(cacheDir(), { recursive: true });
-  await fs.mkdir(logsDir(), { recursive: true });
+  for (const dir of [cacheDir(), logsDir()]) {
+    await fs.mkdir(dir, { recursive: true, mode: PRIVATE });
+    // An old version made them with open permissions. Some file systems have no permissions.
+    await fs.chmod(dir, PRIVATE).catch(() => {});
+  }
 }
