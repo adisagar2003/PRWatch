@@ -127,6 +127,7 @@ export async function snapshot() {
       .filter((job) => repos.includes(job.repo) && job.kind === 'review')
       .map(({ repo, pr, at, outcome, durationMs }) => ({ repo, pr, at, outcome, durationMs })),
     mode: config.security,
+    flags: config.flags,
     at: new Date().toISOString(),
     lastTick: local.lastTickAt,
   };

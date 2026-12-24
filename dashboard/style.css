@@ -436,3 +436,14 @@ html[data-theme=dark]{color-scheme:dark}
  #pw-overview .pw .rail{gap:2px;padding-inline:9px}
  #pw-overview .pw .rail .navitem{padding:6px;min-height:37px}
 }
+
+/* Feature flags: the Beta switches in Settings, and the "next-pr" card. */
+#pw-overview .settings #beta{border-top:1px solid var(--rule);margin-top:18px;padding-top:16px}
+#pw-overview .settings #flags{display:grid;gap:8px;margin-top:10px}
+#pw-overview .settings #flags label{display:flex;gap:11px;padding:13px 14px;border:1px solid var(--rule);border-radius:10px;cursor:pointer}
+#pw-overview .pw .panel.next{flex-direction:row;align-items:center;gap:12px;width:100%;text-align:left;margin-bottom:var(--gap);padding:14px 16px}
+#pw-overview .pw button.next{border-color:var(--key)}
+#pw-overview .pw .next b{color:var(--key);white-space:nowrap}
+#pw-overview .pw .next .title{font-weight:600}
+#pw-overview .pw .next svg{width:16px;height:16px;flex:none}
+@media(max-width:600px){#pw-overview .pw .next .small{display:none}}

@@ -76,6 +76,7 @@ async function run() {
     })),
     warnings: [],
     mode: (await loadConfig()).security,
+    flags: (await loadConfig()).flags,
   }));
   let browser;
   try {
@@ -166,6 +167,22 @@ async function run() {
     await save.click();
     await coverage.waitFor({ state: 'hidden' });
     assert.equal((await loadConfig()).security, 'off');
+    // A Beta switch saves at once, shows its feature, and removes it again.
+    const beta = coverage.getByRole('switch', { name: /Next PR/ });
+    const next = page.getByRole('button', { name: /^Next: Final check/ });
+    assert.equal(await next.count(), 0);
+    await settings.click();
+    await beta.click();
+    await next.waitFor({ state: 'attached' });
+    assert.deepEqual((await loadConfig()).flags, { 'next-pr': true });
+    await page.screenshot({ path: 'proof/flags.png' });
+    await coverage.getByRole('button', { name: 'Cancel' }).click();
+    await page.screenshot({ path: 'proof/next-pr.png' });
+    await settings.click();
+    await beta.click();
+    await next.waitFor({ state: 'detached' });
+    assert.deepEqual((await loadConfig()).flags, {});
+    await coverage.getByRole('button', { name: 'Cancel' }).click();
     // Simulate a read-only host and a permission change after the panel opens.
     await page.route('**/settings', (route) =>
       route.fulfill({ json: { security: 'off', agent: 'claude', readOnly: true } }),

@@ -1,5 +1,6 @@
 import { mountLighthouse } from './lighthouse.js';
 import { openSettings, settingsOpen, modeNames } from './settings.js';
+import { nextPr } from './next.js';
 import { period } from './stats.js';
 
 const el = document.getElementById('pw-progress');
@@ -178,6 +179,18 @@ function health() {
       (p) => (p.risk === 'High' ? 'fail' : p.risk === 'Unknown' ? 'pending' : p.risk === 'Medium' ? 'med' : 'neutral'),
     ) +
     '</section>'
+  );
+}
+function nextCard() {
+  if (!data.flags?.['next-pr']) return '';
+  const next = nextPr(projectIssues());
+  if (!next) return '<div class="panel next dim">All clear. No PR needs you now.</div>';
+  return btn(
+    'pr:' + data.open.indexOf(next.pr),
+    '<b>' + next.action + '</b><span class="title">' + esc(next.pr.title) + '</span>' +
+      '<span class="dim small">' + esc(next.pr.why) + '</span>' + ic('chevron-right', 'push'),
+    'panel next',
+    label('Next: ' + next.action + ' · ' + next.pr.title),
   );
 }
 let current, prior;
@@ -359,6 +372,7 @@ function overview() {
     'd</span></div></section>';
   return (
     '<div class="activity">' +
+    nextCard() +
     hdr +
     stats +
     '<div class="panels">' +
@@ -939,6 +953,11 @@ function coverageChanged(mode) {
   }
   draw();
 }
+function flagChanged(name, on) {
+  revision++;
+  data.flags = { ...data.flags, [name]: on };
+  draw();
+}
 async function refresh() {
   if (fetching || s.selected || settingsOpen()) return;
   const started = revision;
@@ -983,7 +1002,7 @@ el.addEventListener('click', (e) => {
   const key = t.dataset.do;
   const [action, arg] = key.split(':'),
     value = Number(arg);
-  if (action === 'settings') return openSettings(coverageChanged);
+  if (action === 'settings') return openSettings(coverageChanged, flagChanged);
   if (action === 'theme') return window.prwatchTheme.toggle();
   if (action === 'refresh') {
     s.selected = null;
