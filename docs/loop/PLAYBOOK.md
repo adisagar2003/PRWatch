@@ -30,6 +30,6 @@ Flags are off by default. Remove a flag only after the owner approves the featur
 - To find bugs, use the app as a new user. To find security problems, follow the PR text: into the prompt, onto the disk, and out to GitHub.
 - Use one git worktree for each branch, and one temporary folder for each test run.
 - While the app flags PR waits, work on bugs and the website.
-- Test the watcher with a fake `gh`, a fake agent and a local Git repo. No login is necessary.
+- Test the watcher with `src/daemon/full-review.test.ts`: a fake `gh`, a fake agent and a local Git repo. No login is necessary. Add a case there for each watcher bug.
 - `kills the whole process tree on timeout` can fail in the cloud container, but passes in CI. Do not change the test.
 - Vercel deploys `web/` only. Read the deploy status with `gh api repos/adisagar2003/PRWatch/deployments`, then open https://prwatch-one.vercel.app.

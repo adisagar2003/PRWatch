@@ -1,0 +1,161 @@
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+/**
+ * The real watcher, from the command line to the posted comment. Only GitHub and the agent are fake:
+ * `gh` and `claude` are small scripts on PATH, and the repo is a local Git repo. No login is needed.
+ */
+const GH = `
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const dir = path.dirname(__dirname);
+const args = process.argv.slice(2);
+const all = args.join(' ');
+const git = (...a) => execFileSync('git', a, { encoding: 'utf8' });
+const origin = path.join(dir, 'origin');
+const file = path.join(dir, 'comments.json');
+const comments = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
+const sha = (ref) => git('-C', origin, 'rev-parse', ref).trim();
+if (all === 'auth status') process.exit(0);
+else if (all.startsWith('api user')) console.log('me');
+else if (all.includes('pulls?state=open')) console.log(JSON.stringify([{
+  number: 42, title: 'Make retries configurable', body: '', created_at: '2099-01-01T00:00:00Z', user: { login: 'dev' },
+  head: { ref: 'retries', sha: sha('refs/pull/42/head'), repo: { full_name: 'sample/atlas' } },
+  base: { ref: 'main', sha: sha('main') },
+}]));
+else if (all.endsWith('pulls/42')) console.log(JSON.stringify({ state: 'open', mergeable: true }));
+else if (all.includes('issues/42/comments')) for (const body of comments) console.log(JSON.stringify({ login: 'me', body }));
+else if (all.includes('issues/comments')) process.exit(0);
+else if (all.includes('/compare/')) console.log(git('-C', origin, 'diff', 'main', 'refs/pull/42/head'));
+else if (all.startsWith('repo clone')) git('clone', '-q', 'file://' + origin, args[3], '--depth', '50');
+else if (all.startsWith('pr comment')) {
+  comments.push(fs.readFileSync(args[args.indexOf('--body-file') + 1], 'utf8'));
+  fs.writeFileSync(file, JSON.stringify(comments));
+} else { console.error('fake gh: unexpected ' + all); process.exit(1); }
+`;
+const REVIEW = 'Summary: a limit of zero still gives three retries. Use ?? and not || here.';
+
+let dir: string;
+let child: ChildProcess | undefined;
+let output = '';
+
+const git = (...args: string[]) => execFileSync(
+  'git', ['-c', 'user.name=dev', '-c', 'user.email=dev@example.com', '-C', path.join(dir, 'origin'), ...args],
+  { encoding: 'utf8' },
+);
+const script = (name: string, body: string) =>
+  fs.writeFile(path.join(dir, 'bin', name), `#!${process.execPath}\n${body}`, { mode: 0o755 });
+const comments = async (): Promise<string[]> =>
+  JSON.parse(await fs.readFile(path.join(dir, 'comments.json'), 'utf8').catch(() => '[]'));
+/** Without a terminal, the watcher writes what it does to this file. */
+const log = () => fs.readFile(path.join(dir, 'home', 'logs', 'daemon.log'), 'utf8').catch(() => '');
+const state = async () => JSON.parse(await fs.readFile(path.join(dir, 'home', 'state.json'), 'utf8').catch(() => '{}'));
+
+async function push(text: string) {
+  git('checkout', '-q', '--detach', 'refs/pull/42/head');
+  await fs.writeFile(path.join(dir, 'origin', 'retry.js'), text);
+  git('commit', '-qam', 'change');
+  git('update-ref', 'refs/pull/42/head', 'HEAD');
+}
+
+async function until(done: () => boolean | Promise<boolean>) {
+  const end = Date.now() + 15_000;
+  while (!(await done())) {
+    if (Date.now() > end) throw new Error(`timed out. Watcher output:\n${output}\n${await log()}`);
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
+
+function start() {
+  output = '';
+  child = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts', 'daemon'], {
+    env: { HOME: dir, PRWATCH_HOME: path.join(dir, 'home'), PATH: `${path.join(dir, 'bin')}:${process.env.PATH}` },
+  });
+  for (const stream of [child.stdout!, child.stderr!]) stream.on('data', (d) => { output += d; });
+}
+
+async function stop() {
+  if (!child || child.exitCode !== null) return;
+  const closed = new Promise((r) => child!.once('close', r));
+  child.kill('SIGINT');
+  await closed;
+}
+
+/** Start the watcher, wait for one full poll, then stop it. */
+async function pollOnce() {
+  const before = (await state()).lastTickAt;
+  start();
+  await until(async () => ((await state()).lastTickAt ?? null) !== (before ?? null));
+  await stop();
+}
+
+beforeEach(async () => {
+  dir = await fs.mkdtemp(path.join(os.tmpdir(), 'prw-full-'));
+  for (const name of ['bin', 'home', 'origin']) await fs.mkdir(path.join(dir, name));
+  await fs.writeFile(path.join(dir, 'home', 'config.json'), '{"repos":["sample/atlas"],"notifications":false}');
+  git('init', '-q', '-b', 'main');
+  await fs.writeFile(path.join(dir, 'origin', 'retry.js'), 'export const limit = 3;\n');
+  git('add', '.');
+  git('commit', '-qm', 'first');
+  git('update-ref', 'refs/pull/42/head', 'HEAD');
+  await push('export const limit = (n) => n || 3;\n');
+  await script('gh', GH);
+  await script('claude', `console.log(${JSON.stringify(REVIEW)});`);
+});
+afterEach(async () => {
+  await stop();
+  await fs.rm(dir, { recursive: true, force: true });
+});
+
+it('reviews the PR code, hides secrets, and posts one time for each push', async () => {
+  const token = 'ghp_' + 'a1B2'.repeat(9);
+  await script('claude', `
+    console.log(${JSON.stringify(REVIEW)});
+    console.log('Code: ' + require('node:fs').readFileSync('retry.js', 'utf8'));
+    console.log('Token: ${token}');`);
+  await pollOnce();
+  let posted = await comments();
+  expect(posted).toHaveLength(1);
+  expect(posted[0]).toContain(REVIEW);
+  expect(posted[0]).toContain('Code: export const limit = (n) => n || 3;');
+  expect(posted[0]).not.toContain(token);
+
+  await pollOnce();
+  expect(await comments()).toHaveLength(1);
+
+  await push('export const limit = (n) => n ?? 3;\n');
+  await pollOnce();
+  posted = await comments();
+  expect(posted).toHaveLength(2);
+  expect(posted[1]).toContain('Re-review');
+  expect(posted[1]).toContain('n ?? 3');
+}, 60_000);
+
+it('reviews again without a failure after a stop in the middle of a review', async () => {
+  await script('claude', `require('node:fs').writeFileSync(${JSON.stringify(path.join(dir, 'busy'))}, ''); setInterval(() => {}, 1000);`);
+  start();
+  await until(() => fs.access(path.join(dir, 'busy')).then(() => true, () => false));
+  await stop();
+  expect(await comments()).toEqual([]);
+
+  await script('claude', `console.log(${JSON.stringify(REVIEW)});`);
+  await pollOnce();
+  expect(await log()).not.toContain('FAILED');
+  expect(await comments()).toHaveLength(1);
+}, 60_000);
+
+it('keeps the PR for later when the agent is signed out', async () => {
+  await script('claude', "console.log('Not logged in · Please run /login'); process.exit(1);");
+  start();
+  await until(() => output.includes('claude is signed out'));
+  await stop();
+  expect(await comments()).toEqual([]);
+
+  await script('claude', `console.log(${JSON.stringify(REVIEW)});`);
+  await pollOnce();
+  expect(await comments()).toHaveLength(1);
+}, 60_000);
