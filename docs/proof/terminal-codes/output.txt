@@ -1,0 +1,61 @@
+BEFORE (main)
+change the clipboard     REACHES the terminal
+change the window title  REACHES the terminal
+clear the screen         REACHES the terminal
+move the cursor          REACHES the terminal
+one-byte code            REACHES the terminal
+reverse the text         REACHES the terminal
+codes in the log file    YES
+false "posted" entry     SHOWN
+
+Reviews page:
+                                                                     end
+│ 5m    REVIEW  a/b#6                           Try to reverse the text  │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ↑↓ move   ⏎ open PR   l log   r repos   a agent   s security   c auto-fix   i service   q quit
+
+Log page (key l):
+                                                          en                                                │
+│ 00:00:00 posted review for a/b#999                                                                         │
+│ 21:35:36 daemon stopping (SIGTERM)                                                                         │
+
+AFTER (this PR)
+change the clipboard     blocked
+change the window title  blocked
+clear the screen         blocked
+move the cursor          blocked
+one-byte code            blocked
+reverse the text         blocked
+codes in the log file    no
+false "posted" entry     not shown
+
+Reviews page:
+ ◉ prwatch                                                                            1 repo · claude · chill
+╭─ status ─────────────────────────────────────────────────────────────────────────────────────────── 21:35 ─╮
+│ ● daemon up   ● gh   ◌ claude   security off   conflict auto-fix off                                       │
+│ waiting for new PRs on 1 repo · checks every 5m                                                            │
+│ last 24h  6 reviews · 0 re-reviews · 0 conflicts fixed · 1 failed                                          │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ reviews ──────────────────────────────────────────────────────────────────────────────────────────── 1/7 ─╮
+│ 11s   FAIL    sample/atlas#42                 Make retries configurable                                    │
+│ 5m    REVIEW  a/b#1                           Try to change the clipboard]52;c;aGFja2Vk end                │
+│ 5m    REVIEW  a/b#2                           Try to change the window title]0;HACKED end                  │
+│ 5m    REVIEW  a/b#3                           Try to clear the screen[2J  end                              │
+│ 5m    REVIEW  a/b#4                           Try to move the cursor[7A end                                │
+│ 5m    REVIEW  a/b#5                           Try to one-byte code2J end                                   │
+│ 5m    REVIEW  a/b#6                           Try to reverse the text end                                  │
+
+Log page (key l):
+ ◉ prwatch                                                                            1 repo · claude · chill
+╭─ status ─────────────────────────────────────────────────────────────────────────────────────────── 21:35 ─╮
+│ ● daemon up   ● gh   ◌ claude   security off   conflict auto-fix off                                       │
+│ waiting for new PRs on 1 repo · checks every 5m                                                            │
+│ last 24h  6 reviews · 0 re-reviews · 0 conflicts fixed · 1 failed                                          │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ log ───────────────────────────────────────────────────────────────────────── ~/.prwatch/logs/daemon.log ─╮
+│ 21:35:30 daemon started                                                                                    │
+│ 21:35:30 reviewing sample/atlas#42 "Make retries configurable" with claude                                 │
+│ 21:35:31 FAILED sample/atlas#42: claude exited 1: oops ]52;c;aGFja2Vk[2J end                               │
+│ 21:35:36 daemon stopping (SIGTERM)                                                                         │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ↑↓ move   ⏎ open PR   l reviews   r repos   a agent   s security   c auto-fix   i service   q quit

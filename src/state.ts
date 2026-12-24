@@ -1,5 +1,6 @@
 import type { SecurityEvidence } from './security/types.js';
 import fs from 'node:fs/promises';
+import { cleanLine } from './clean-text.js';
 import { statePath, prwatchHome } from './paths.js';
 import type { PR } from './forge/types.js';
 
@@ -82,7 +83,8 @@ function validateState(parsed: unknown): State {
 
 export async function loadState(): Promise<State> {
   try {
-    const raw = JSON.parse(await fs.readFile(statePath(), 'utf8'));
+    // The state holds PR titles.
+    const raw = JSON.parse(await fs.readFile(statePath(), 'utf8'), (_key, v) => (typeof v === 'string' ? cleanLine(v) : v));
     return validateState(raw);
   } catch (err) {
     const error = err as NodeJS.ErrnoException;
