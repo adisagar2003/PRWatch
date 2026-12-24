@@ -15,6 +15,7 @@ import { runReviewJob } from './job.js';
 import { runConflictJob } from './conflict.js';
 import { selectChatRequests, runChatJob } from './chat.js';
 import { createLogger } from './log.js';
+import { reportFailure, reportSuccess, type RepoProblems } from './repo-problem.js';
 import { startMessage, withTerminal } from './terminal.js';
 import { killActiveProcessGroups } from '../run-command.js';
 import { notify } from '../notify.js';
@@ -29,6 +30,8 @@ export interface TickDeps {
   log: (msg: string) => void;
   now: () => Date;
   notify: (title: string, message: string) => void;
+  /** Kept between polls. */
+  repoProblems?: RepoProblems;
 }
 
 export async function tick(deps: TickDeps): Promise<void> {
@@ -48,6 +51,7 @@ async function runTick(deps: TickDeps): Promise<void> {
   const { forge, agent, config, state, saveState, cacheRoot, log, now, notify: send } = deps;
   const announce = (msg: string) => { if (config.notifications) send('PRWatch', msg); };
   const timeoutMs = config.agentTimeoutMinutes * 60_000;
+  const problems = deps.repoProblems ?? new Map();
   // Taken before any review runs: chat baselines here, so mentions made mid-review still count.
   const tickStart = now();
 
@@ -57,9 +61,10 @@ async function runTick(deps: TickDeps): Promise<void> {
     try {
       prs = await forge.listOpenPRs(repo);
     } catch (e) {
-      log(`could not list PRs for ${repo}: ${(e as Error).message}`);
+      reportFailure(problems, repo, e, log);
       continue;
     }
+    reportSuccess(problems, repo, log);
     backfillReviewedHeads(rs, prs);
     for (const pr of prsNeedingReview(prs, rs, config.reReviewOnPush)) {
       const sinceSha = rs.reviewed.includes(pr.number)
@@ -186,6 +191,7 @@ interface PollResult {
   waitMs: number;
   /** Why this poll could not run. */
   problem?: string;
+  repoProblems?: RepoProblems;
 }
 
 /** One poll. Never throws: a typo in config.json must not stop the watcher. */
@@ -193,6 +199,8 @@ export async function poll(
   log: (msg: string) => void, last: PollResult = { waitMs: 60_000 },
 ): Promise<PollResult> {
   let { waitMs } = last;
+  const repoProblems: RepoProblems = last.repoProblems ?? new Map();
+  const keep = () => (repoProblems.size > 0 ? { repoProblems } : {});
   try {
     const config = await loadConfig();
     waitMs = config.pollIntervalMinutes * 60_000;
@@ -212,9 +220,10 @@ export async function poll(
       log,
       now: () => new Date(),
       notify,
+      repoProblems,
     });
     if (last.problem) log('polling again');
-    return { waitMs };
+    return { waitMs, ...keep() };
   } catch (e) {
     const problem = (e as Error).message;
     // Report a problem once, not on every poll until it is fixed.
@@ -224,7 +233,7 @@ export async function poll(
       const reason = process.stdout.isTTY ? '' : `prwatch: ${problem}\n`;
       console.error(`${reason}Still running. Fix the problem and prwatch will continue.`);
     }
-    return { waitMs, problem };
+    return { waitMs, problem, ...keep() };
   }
 }
 

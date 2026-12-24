@@ -4,6 +4,7 @@ import { BBox, Segs, Spinner, cell, dot, fitSegs, theme, type Seg } from './btop
 import { DAY_MS, ago, duration, inWindow, recentReviews, tally } from './data.js';
 import { loadState, type ReviewRecord, type State } from '../state.js';
 import { tailLog, parseLog, type LogEntry } from '../daemon/log.js';
+import { repoProblem } from '../daemon/repo-problem.js';
 import { ghProblem } from '../forge/github.js';
 import { getAgent, type AgentAuth } from '../agents/index.js';
 import type { Config } from '../config.js';
@@ -56,7 +57,7 @@ export function useDaemonData(agent: Config['agent']): DaemonData {
           setError(null);
         })
         .catch((e) => alive && setError((e as Error).message));
-      tailLog(100)
+      tailLog(1000)
         .then((l) => alive && setEntries(parseLog(l)))
         .catch(() => {});
     };
@@ -124,7 +125,7 @@ export function problem(config: Config, data: DaemonData): string | undefined {
   const a = data.agentAuth;
   if (a === 'missing') return `${config.agent} is not installed → press a to choose another`;
   if (a === 'not-authed') return `${config.agent} is not logged in → ${getAgent(config.agent).loginHint ?? `log in to ${config.agent}`}`;
-  return undefined;
+  return repoProblem(data.entries, config.repos);
 }
 
 // ── status ───────────────────────────────────────────────────────────────────
