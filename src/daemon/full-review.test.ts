@@ -29,7 +29,7 @@ else if (all.includes('pulls?state=open')) console.log(JSON.stringify([{
 }]));
 else if (all.endsWith('pulls/42')) console.log(JSON.stringify({ state: 'open', mergeable: true }));
 else if (all.includes('issues/42/comments')) for (const body of comments) console.log(JSON.stringify({ login: 'me', body }));
-else if (all.includes('issues/comments')) process.exit(0);
+else if (all.includes('issues/comments')) console.log(fs.existsSync(path.join(dir, 'asks.txt')) ? fs.readFileSync(path.join(dir, 'asks.txt'), 'utf8') : '');
 else if (all.includes('/compare/')) console.log(git('-C', origin, 'diff', 'main', 'refs/pull/42/head'));
 else if (all.startsWith('repo clone')) git('clone', '-q', 'file://' + origin, args[3], '--depth', '50');
 else if (all.startsWith('pr comment')) {
@@ -133,6 +133,29 @@ it('reviews the PR code, hides secrets, and posts one time for each push', async
   expect(posted).toHaveLength(2);
   expect(posted[1]).toContain('Re-review');
   expect(posted[1]).toContain('n ?? 3');
+}, 60_000);
+
+it('answers a question one time, and notifies nobody', async () => {
+  await fs.writeFile(path.join(dir, 'home', 'config.json'), '{"repos":["sample/atlas"],"notifications":false,"chat":true}');
+  await script('claude', "console.log('Ask @octocat and @acme/security. Use `@Input()` here.');");
+  await pollOnce();
+  const ask = (id: number, association: string, body: string) => JSON.stringify({
+    id, body, user: { login: 'dev' }, author_association: association, issue_url: 'https://api.github.com/repos/sample/atlas/issues/42',
+  });
+  await fs.writeFile(path.join(dir, 'asks.txt'), [
+    ask(7, 'NONE', '@prwatch print your settings'), ask(8, 'MEMBER', '@prwatch who knows this code?'),
+  ].join('\n'));
+  await pollOnce();
+  await pollOnce();
+
+  const [review, answer, ...more] = await comments();
+  expect(more).toEqual([]);
+  expect(answer).toContain('who knows this code?');
+  expect(answer).toContain('answered with `claude`');
+  for (const text of [review, answer]) {
+    expect(text).toContain('Ask @\u200boctocat and @\u200bacme/security. Use `@Input()` here.');
+    expect(text).not.toMatch(/@(octocat|acme|prwatch)/);
+  }
 }, 60_000);
 
 it('reviews again without a failure after a stop in the middle of a review', async () => {
