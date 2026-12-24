@@ -1,0 +1,30 @@
+# Before: two watchers, second starts 0.9 s later
+delay 900 agent runs: 2 comments: 2 retries: {}
+[2026-12-24T19:04:32.461Z] daemon started
+[2026-12-24T19:04:32.566Z] reviewing sample/atlas#42 "Make retries configurable" with claude
+[2026-12-24T19:04:33.121Z] daemon started
+[2026-12-24T19:04:33.216Z] reviewing sample/atlas#42 "Make retries configurable" with claude
+[2026-12-24T19:04:34.197Z] posted review for sample/atlas#42
+[2026-12-24T19:04:34.858Z] posted review for sample/atlas#42
+
+# Before: prw daemon in a terminal
+$ prw daemon   (a watcher already runs in the background)
+19:06  daemon started
+Watching 1 repo with claude. Checks every 3 min. Press Ctrl+C to stop.
+19:06  daemon stopping (SIGINT)
+exit code: 124
+
+# After: prw daemon in a terminal
+$ prw daemon   (a watcher already runs in the background)
+PRWatch is already running. Run prw to see it.
+exit code: 0
+
+# After: tests
+ ✓ src/daemon/one-watcher.test.ts > lets one watcher run, also when several start together 6ms
+ ✓ src/daemon/one-watcher.test.ts > takes over after a crash that left the socket file 28ms
+ ✓ src/daemon/one-watcher.test.ts > says so when it cannot check, so the watcher can still run 1ms
+ ✓ src/daemon/full-review.test.ts > reviews the PR code, hides secrets, and posts one time for each push 1188ms
+ ✓ src/daemon/full-review.test.ts > reviews again without a failure after a stop in the middle of a review 905ms
+ ✓ src/daemon/full-review.test.ts > keeps the PR for later when the agent is signed out 880ms
+ ✓ src/daemon/full-review.test.ts > runs one watcher at a time, and the second takes over when the first stops 5636ms
+      Tests  7 passed (7)

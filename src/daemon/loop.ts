@@ -16,6 +16,7 @@ import { runConflictJob } from './conflict.js';
 import { selectChatRequests, runChatJob } from './chat.js';
 import { createLogger } from './log.js';
 import { reportFailure, reportSuccess, type RepoProblems } from './repo-problem.js';
+import { claimWatcher } from './one-watcher.js';
 import { startMessage, withTerminal } from './terminal.js';
 import { killActiveProcessGroups } from '../run-command.js';
 import { notify } from '../notify.js';
@@ -237,6 +238,25 @@ export async function poll(
   }
 }
 
+const TURN_MS = 5000;
+
+/** Only one watcher may run. In a terminal, say so and stop. A service waits, and takes over later. */
+async function waitForTurn(log: (msg: string) => void): Promise<void> {
+  let waiting = false;
+  for (;;) {
+    const claim = await claimWatcher();
+    if (claim === 'unknown') log('could not check for another watcher. Run only one.');
+    if (claim !== 'taken') return;
+    if (process.stdout.isTTY) {
+      console.log('PRWatch is already running. Run prw to see it.');
+      process.exit(0);
+    }
+    if (!waiting) log('another watcher is running. This one waits until it stops.');
+    waiting = true;
+    await sleep(TURN_MS);
+  }
+}
+
 export async function startDaemon(): Promise<never> {
   await ensureDirs();
   await ensureHomeRubric();
@@ -248,6 +268,8 @@ export async function startDaemon(): Promise<never> {
     console.error(`prwatch: ${problem}`);
     process.exit(1);
   }
+
+  await waitForTurn(file);
 
   const log = withTerminal(file);
   const shutdown = (signal: 'SIGINT' | 'SIGTERM') => {
