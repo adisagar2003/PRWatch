@@ -154,17 +154,37 @@ export function BBox({
 export const dot = (ok: boolean | null): Seg =>
   ok === null ? { text: '◌', color: theme.warn } : { text: '●', color: ok ? theme.ok : theme.bad };
 
-/** Bottom key-hint line. */
-export function Keys({ keys }: { keys: Array<[string, string]> }) {
+/** Split the key hints into lines, so that a narrow terminal also shows all of them. */
+export function keyLines(keys: Array<[string, string]>, width: number): Array<Array<[string, string]>> {
+  const lines: Array<Array<[string, string]>> = [];
+  let used = Infinity;
+  for (const key of keys) {
+    const size = [...key.join(' ')].length;
+    if (used + 3 + size > width) {
+      lines.push([]);
+      used = 1 - 3;
+    }
+    lines[lines.length - 1].push(key);
+    used += 3 + size;
+  }
+  return lines;
+}
+
+/** Bottom key hints. */
+export function Keys({ lines }: { lines: Array<Array<[string, string]>> }) {
   return (
-    <Text wrap="truncate">
-      {keys.map(([k, l], i) => (
-        <Text key={k}>
-          {i === 0 ? ' ' : '   '}
-          <Text color={theme.key} bold>{k}</Text>
-          <Text color={theme.dim}> {l}</Text>
+    <>
+      {lines.map((keys, n) => (
+        <Text key={n} wrap="truncate">
+          {keys.map(([k, l], i) => (
+            <Text key={k}>
+              {i === 0 ? ' ' : '   '}
+              <Text color={theme.key} bold>{k}</Text>
+              <Text color={theme.dim}> {l}</Text>
+            </Text>
+          ))}
         </Text>
       ))}
-    </Text>
+    </>
   );
 }

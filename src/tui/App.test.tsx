@@ -20,6 +20,9 @@ vi.mock('../agents/index.js', () => ({
   detectInstalledAgents: async () => [],
 }));
 
+let size = { cols: 100, rows: 30 };
+vi.mock('./btop.js', async (load) => ({ ...await load<object>(), useTerminalSize: () => size }));
+
 const ESC = String.fromCharCode(27);
 const ANSI = new RegExp(String.fromCharCode(27) + '\\[[0-9;]*m', 'g');
 const plain = (s: string | undefined): string => (s ?? '').replace(ANSI, '');
@@ -30,6 +33,7 @@ beforeEach(async () => {
   process.env.PRWATCH_HOME = tmp;
   auth = 'ok';
   gh = undefined;
+  size = { cols: 100, rows: 30 };
 });
 
 afterEach(async () => {
@@ -59,6 +63,62 @@ async function seed(extra: Record<string, unknown> = {}) {
 const app = (over = {}, open = vi.fn()) => ({
   open,
   ...render(<App initialConfig={{ ...DEFAULT_CONFIG, repos: ['a/b'], ...over }} open={open} />),
+});
+
+describe('terminal size', () => {
+  const SIZES = [[40, 16], [50, 16], [60, 24], [70, 16], [80, 24], [90, 20], [100, 30], [130, 40], [200, 60]];
+  const lines = (frame: string | undefined) => plain(frame).split('\n');
+
+  it.each(SIZES)('shows every key at %i x %i', async (cols, rows) => {
+    size = { cols, rows };
+    const { lastFrame, unmount } = app();
+    await settle();
+    const frame = lines(lastFrame());
+    const keys = frame.slice(frame.map((l) => l[0]).lastIndexOf('╰') + 1).join('\n');
+    for (const key of ['↑↓ move', '⏎ open PR', 'l log', 'r repos', 'a agent', 's security', 'c auto-fix', 'i service', 'q quit']) {
+      expect(keys).toContain(key);
+    }
+    expect(frame.length).toBeLessThanOrEqual(rows);
+    unmount();
+  });
+
+  it.each(SIZES)('shows the whole welcome text, and a whole logo or none, at %i x %i', async (cols, rows) => {
+    size = { cols, rows };
+    const { lastFrame, unmount } = app({ repos: [] });
+    await settle();
+    const frame = lines(lastFrame());
+    expect(frame.length).toBeLessThanOrEqual(rows);
+    const text = frame.map((l) => l.replace(/[│\u2800-\u28ff]/g, '')).join(' ').replace(/\s+/g, ' ');
+    expect(text).toContain('code review for every new pull request · with the agent you already pay for');
+    expect(text).toContain('nothing watched yet · press r to add a repo, then run prw daemon');
+    expect([0, 10]).toContain(frame.filter((l) => /[\u2801-\u28ff]/.test(l)).length);
+    expect([0, 10]).toContain(frame.filter((l) => /[@!:]{2}|:   : :/.test(l)).length);
+    unmount();
+  });
+
+  it('shows the whole welcome text at every height', async () => {
+    for (let rows = 14; rows < 46; rows++) {
+      for (const cols of [50, 80, 120]) {
+        size = { cols, rows };
+        const { lastFrame, unmount } = app({ repos: [] });
+        const text = lines(lastFrame()).map((l) => l.replace(/[│\u2800-\u28ff]/g, '')).join(' ').replace(/\s+/g, ' ');
+        expect(text, `${cols} x ${rows}`).toContain('code review for every new pull request · with the agent you already pay for');
+        expect(text, `${cols} x ${rows}`).toContain('nothing watched yet · press r to add a repo, then run prw daemon');
+        unmount();
+      }
+    }
+  });
+
+  it('keeps a message readable in a narrow terminal', async () => {
+    size = { cols: 50, rows: 16 };
+    await seed();
+    const { stdin, lastFrame, unmount } = app();
+    await settle();
+    stdin.write('s');
+    await settle();
+    expect(lines(lastFrame())[0]).toContain('security builtin');
+    unmount();
+  });
 });
 
 describe('status of the watcher', () => {
