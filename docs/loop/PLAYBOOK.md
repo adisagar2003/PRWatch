@@ -10,7 +10,7 @@ How the improvement loop works. Update this file every 5 cycles, with evidence f
 4. Run `npm run typecheck` and `npm test`. If the change has a flag, use the app with the flag on and off.
 5. Look at each picture, and check that the open PRs still merge. Then open a PR with proof in `docs/proof/<topic>/`.
 6. Merge when CI passes, unless the owner must decide. If the change conflicts with an open PR, move the change. If that is not possible, update that PR in the same cycle. Check the Vercel deploy.
-7. Update the log.
+7. Update the log. If users see the change, also add it to "Next release" in `CHANGELOG.md`.
 
 ## The owner decides
 
