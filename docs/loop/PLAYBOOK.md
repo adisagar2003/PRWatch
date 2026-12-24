@@ -35,6 +35,7 @@ Flags are off by default. Remove a flag only after the owner approves the featur
 - Test the watcher with `src/daemon/full-review.test.ts`: a fake `gh`, a fake agent and a local Git repo. No login is necessary. Add a case there for each watcher bug. Make the fake like real GitHub: a default branch, other target branches, many repos. Test data must be possible in the real app. Also make each `gh` call fail, as when a laptop sleeps. Also use unusual input: other languages, emoji, long text, control codes, links and renamed files.
 - For each rule that skips or stops a review, ask if the PR author can cause it.
 - After you find one way around a security check, look for more before you write the fix.
+- Users get the package, not the source. When a change adds a file or a dependency, install the result of `npm pack` and use it.
 - Compare what the prompts, the README and the website promise with what the code does.
 - Limit each browser wait to 4 seconds.
 - Put a new import last in its list. In cycles 37 and 38, an import line was the only conflict with an open PR.
