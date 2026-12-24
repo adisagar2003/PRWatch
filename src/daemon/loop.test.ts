@@ -65,6 +65,49 @@ function makeDeps(
   };
 }
 
+describe('the first check of a repo', () => {
+  // The fake clock says 2026-07-23T00:00:00Z.
+  const first = (prs: PR[], previousPollAt?: string) => {
+    const log = vi.fn();
+    const deps = {
+      ...makeDeps(fakeForge(prs), okAgent, { lastTickAt: null, repos: {} }),
+      state: { lastTickAt: null, repos: {} } as State, log,
+      previousPollAt: previousPollAt === undefined ? undefined : new Date(previousPollAt),
+    };
+    return { deps, log, lines: () => log.mock.calls.map(([m]) => m).filter((m) => m.includes('open before')) };
+  };
+
+  it('reviews a PR that was opened after the user added the repo to a running watcher', async () => {
+    const { deps, lines } = first([mkPr(1, '2026-07-22T23:58:00Z')], '2026-07-22T23:57:00Z');
+    await tick(deps);
+    expect(deps.state.repos['a/b'].reviewed).toEqual([1]);
+    expect(lines()).toEqual([]);
+  });
+
+  it('says once that older PRs get no review', async () => {
+    const { deps, lines } = first(
+      [mkPr(1, '2026-07-01T00:00:00Z'), mkPr(2, '2026-07-22T23:56:00Z')], '2026-07-22T23:57:00Z');
+    await tick(deps);
+    await tick(deps);
+    expect(deps.forge.postComment).not.toHaveBeenCalled();
+    expect(lines()).toEqual(['a/b: 2 PRs were open before, so they get no review. Open a new PR to get one.']);
+  });
+
+  it('starts from now when the watcher just started, so there is no backlog', async () => {
+    const { deps, lines } = first([mkPr(1, '2026-07-22T23:58:00Z')]);
+    await tick(deps);
+    expect(deps.forge.postComment).not.toHaveBeenCalled();
+    expect(lines()).toEqual(['a/b: 1 PR was open before, so it gets no review. Open a new PR to get one.']);
+  });
+
+  it('does not change the start time of a repo that it knows', async () => {
+    const { deps } = first([], '2026-07-22T23:57:00Z');
+    deps.state.repos['a/b'] = { watchStartedAt: '2026-07-01T00:00:00.000Z', reviewed: [], failed: [], retries: {} };
+    await tick(deps);
+    expect(deps.state.repos['a/b'].watchStartedAt).toBe('2026-07-01T00:00:00.000Z');
+  });
+});
+
 describe('a signed-out agent', () => {
   const signedOut: AgentAdapter = { ...okAgent, review: async () => { throw new SignedOutError('claude'); } };
 

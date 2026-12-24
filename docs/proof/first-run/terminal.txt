@@ -1,0 +1,27 @@
+Real watcher and real prw menu in a terminal. gh and the agent are fake. Case 2 checks each 15 seconds, not each 3 minutes.
+
+# BEFORE (main)
+
+## Case 1: one old PR is open. The user starts the watcher
+20:58  daemon started
+Watching 1 repo with claude. Checks every 3 min. Press Ctrl+C to stop.
+
+## Case 2: the watcher runs. The user adds the repo with prw, then opens PR 42
+20:58  daemon started
+No repos yet. Run prw in another terminal and press r to add one.
+Comments on PR 42: 0
+
+# AFTER
+
+## Case 1: one old PR is open. The user starts the watcher
+20:58  daemon started
+Watching 1 repo with claude. Checks every 3 min. Press Ctrl+C to stop.
+20:58  sample/atlas: 1 PR was open before, so it gets no review. Open a new PR to get one.
+
+## Case 2: the watcher runs. The user adds the repo with prw, then opens PR 42
+20:58  daemon started
+No repos yet. Run prw in another terminal and press r to add one.
+20:58  sample/atlas: 1 PR was open before, so it gets no review. Open a new PR to get one.
+20:58  reviewing sample/atlas#42 "Make retries configurable" with claude
+20:58  posted review for sample/atlas#42
+Comments on PR 42: 1

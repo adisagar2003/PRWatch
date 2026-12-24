@@ -10,7 +10,7 @@ import { ensureHomeRubric } from '../rubric.js';
 import { GitHubForge, ghProblem } from '../forge/github.js';
 import { getAgent, type AgentAdapter } from '../agents/index.js';
 import type { ForgeAdapter, PR } from '../forge/types.js';
-import { prsNeedingReview, prsNeedingConflictCheck } from './filter.js';
+import { olderPRs, prsNeedingReview, prsNeedingConflictCheck } from './filter.js';
 import { runReviewJob } from './job.js';
 import { runConflictJob } from './conflict.js';
 import { selectChatRequests, runChatJob } from './chat.js';
@@ -33,6 +33,8 @@ export interface TickDeps {
   notify: (title: string, message: string) => void;
   /** Kept between polls. */
   repoProblems?: RepoProblems;
+  /** When this watcher last polled. A repo that is new now was added after that. */
+  previousPollAt?: Date;
 }
 
 export async function tick(deps: TickDeps): Promise<void> {
@@ -57,7 +59,9 @@ async function runTick(deps: TickDeps): Promise<void> {
   const tickStart = now();
 
   for (const repo of config.repos) {
-    const rs = ensureRepoState(state, repo, now());
+    const firstCheck = state.repos[repo] === undefined;
+    // From the previous poll, or a PR that the user opens before this poll never gets a review.
+    const rs = ensureRepoState(state, repo, deps.previousPollAt ?? now());
     let prs;
     try {
       prs = await forge.listOpenPRs(repo);
@@ -66,6 +70,10 @@ async function runTick(deps: TickDeps): Promise<void> {
       continue;
     }
     reportSuccess(problems, repo, log);
+    if (firstCheck) {
+      const older = olderPRs(prs, rs).length;
+      if (older > 0) log(`${repo}: ${noReview(older)} Open a new PR to get one.`);
+    }
     backfillReviewedHeads(rs, prs);
     for (const pr of prsNeedingReview(prs, rs, config.reReviewOnPush)) {
       const sinceSha = rs.reviewed.includes(pr.number)
@@ -132,6 +140,10 @@ async function runTick(deps: TickDeps): Promise<void> {
   await saveState(state);
 }
 
+const noReview = (n: number) => (n === 1
+  ? '1 PR was open before, so it gets no review.'
+  : `${n} PRs were open before, so they get no review.`);
+
 /** Mark a job live for the TUI. Returns its start time. */
 async function startJob(deps: TickDeps, repo: string, pr: PR, kind: 'review' | 'conflict', rereview: boolean): Promise<Date> {
   const started = deps.now();
@@ -197,7 +209,7 @@ interface PollResult {
 
 /** One poll. Never throws: a typo in config.json must not stop the watcher. */
 export async function poll(
-  log: (msg: string) => void, last: PollResult = { waitMs: 60_000 },
+  log: (msg: string) => void, last: PollResult = { waitMs: 60_000 }, previousPollAt?: Date,
 ): Promise<PollResult> {
   let { waitMs } = last;
   const repoProblems: RepoProblems = last.repoProblems ?? new Map();
@@ -222,6 +234,7 @@ export async function poll(
       now: () => new Date(),
       notify,
       repoProblems,
+      previousPollAt,
     });
     if (last.problem) log(POLL_WORKS);
     return { waitMs, ...keep() };
@@ -284,9 +297,12 @@ export async function startDaemon(): Promise<never> {
   // A broken config is reported by the first poll.
   await loadConfig().then((c) => console.log(startMessage(c)), () => {});
   let last: PollResult | undefined;
+  let previousPollAt: Date | undefined;
   // eslint-disable-next-line no-constant-condition
   while (true) {
-    last = await poll(log, last);
+    const at = new Date();
+    last = await poll(log, last, previousPollAt);
+    previousPollAt = at;
     await sleep(last.waitMs);
   }
 }

@@ -29,7 +29,8 @@
 | 23 | The dashboard loads many repos faster, and says what is broken | none (bug fix) | [50](https://github.com/adisagar2003/PRWatch/pull/50) | Merged. CI passed. | Test with 8 repos, not 1. Slow loading does not show with one repo. |
 | 24 | The agent sees the right diff when a PR does not target the default branch, or is old | none (bug fix) | [51](https://github.com/adisagar2003/PRWatch/pull/51) | Merged. CI passed. | Run the commands that a prompt gives. The fake repo had no default branch, so the full test could not show this bug. |
 | 25 | "Update branch" or a rebase does not start a new paid review. Fifth playbook review | none (bug fix) | [52](https://github.com/adisagar2003/PRWatch/pull/52) | Merged. CI passed. | List what a user does on GitHub, and count the agent runs for each action. |
-| 26 | A re-review after "Update branch" or a rebase gets only the new work | none (bug fix) | [53](https://github.com/adisagar2003/PRWatch/pull/53) | Merge when CI passes. | Git can do this work: `git merge-tree` puts the old version on the new base branch. |
+| 26 | A re-review after "Update branch" or a rebase gets only the new work | none (bug fix) | [53](https://github.com/adisagar2003/PRWatch/pull/53) | Merged. CI passed. | Git can do this work: `git merge-tree` puts the old version on the new base branch. |
+| 27 | A PR that is opened directly after its repo is added gets a review. The watcher says when older PRs get none | none (bug fix) | [54](https://github.com/adisagar2003/PRWatch/pull/54) | Merge when CI passes. | Test what a new user has: a PR that is already open, and a watcher that already runs. |
 
 ## Review after cycle 25
 
@@ -83,3 +84,5 @@
 - Review quality: a second pass that tries to disprove each finding (uses more agent calls, so the owner decides).
 - Bug: after 3 failed reviews, a PR is never reviewed again, even after a new push (stored data, so the owner decides).
 - Ease of use: with security checks off (the default), no PR is ever "Ready" in the dashboard. The README and a test say that this is intended, so the owner decides.
+- Bug: remove a repo and add it again later, and all PRs from the time between get a paid review. Found by reading the code (stored data, so the owner decides).
+- New feature: `prw review <PR link>` for a PR that was open before (behind a flag, so it waits for PR 27).
