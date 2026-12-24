@@ -202,7 +202,7 @@ Both are added to every review prompt (repo first, each capped at 4,000 characte
 
 Off by default. Turn it on with `"chat": true`.
 
-Tag `@prwatch` in a comment on any open PR in a watched repo and prwatch replies with your agent's answer at the next poll:
+Tag `@prwatch` in a comment on any open PR in a watched repo and prwatch replies with your agent's answer at the next poll. The agent gets its review and its earlier answers on this PR, so you can ask about them:
 
 > @prwatch why does `retry()` not need a timeout here?
 

@@ -85,6 +85,14 @@ describe('runChatJob', () => {
     expect((f.postComment as ReturnType<typeof vi.fn>).mock.calls[0][2]).toContain('\n\nIt is **safe**.\n\n---');
   });
 
+  it('still answers when GitHub does not give the earlier comments', async () => {
+    const f: ForgeAdapter = { ...forge(), earlierReviews: async () => { throw new Error('HTTP 502'); } };
+    const logged: string[] = [];
+    const d = { ...deps(f, agent(async () => 'It is safe.')), log: (m: string) => logged.push(m) };
+    expect(await runChatJob(d, 'a/b', pr, c())).toBe('replied');
+    expect(logged).toContain('a/b#5: could not read the earlier comments: HTTP 502');
+  });
+
   it('answers read-only, quotes the question, marks the reply, and cleans up', async () => {
     const f = forge();
     let opts: Parameters<AgentAdapter['review']>[0] | undefined;

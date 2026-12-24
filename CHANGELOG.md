@@ -16,6 +16,7 @@ PRWatch is safer, loses fewer reviews, and says what to do when something is wro
 
 - Each re-review gets the earlier reviews, so the agent can say what is fixed and what is still open.
 - The agent sees the correct changes when a PR is old, or does not target the default branch.
+- When you ask `@prwatch` a question, the agent also gets its review and its earlier answers. You can ask "why?".
 - "Update branch" or a rebase does not start a new review when security is off.
 - A very big PR gets a review.
 - A one-click fix goes on the correct line. If the place is not clear, the comment has no fix.

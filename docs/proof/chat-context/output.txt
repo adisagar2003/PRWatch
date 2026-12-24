@@ -1,0 +1,13 @@
+The real watcher. GitHub and the agent are test programs. The agent says what its prompt contains.
+
+=== BEFORE (main) ===
+> @​prwatch Why is zero a problem?
+ANSWER-1. Review: no. First question: yes. First answer: no.
+> @​prwatch And in the tests?
+ANSWER-2. Review: no. First question: no. First answer: no.
+
+=== AFTER (this PR) ===
+> @​prwatch Why is zero a problem?
+ANSWER-1. Review: yes. First question: yes. First answer: no.
+> @​prwatch And in the tests?
+ANSWER-2. Review: yes. First question: yes. First answer: yes.

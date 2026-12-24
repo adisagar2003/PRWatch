@@ -518,6 +518,27 @@ it('answers a question one time, and notifies nobody', async () => {
   }
 }, 60_000);
 
+it('gives the agent its review and its earlier answers with a question', async () => {
+  await fs.writeFile(path.join(dir, 'home', 'config.json'), '{"repos":["sample/atlas"],"notifications":false,"chat":true}');
+  await pollOnce(); // The review.
+  await script('claude', `
+    const prompt = process.argv.join(' ') + require('node:fs').readFileSync(0, 'utf8');
+    const knows = (text) => prompt.includes(text) ? 'yes' : 'no';
+    console.log('ANSWER-' + (prompt.includes('And in the tests') ? 2 : 1) + '. Review: ' + knows('a limit of zero still gives three retries')
+      + '. First question: ' + knows('Why is zero a problem') + '. First answer: ' + knows('ANSWER-1') + '.');`);
+  const ask = async (...bodies: string[]) => fs.writeFile(path.join(dir, 'asks.txt'), bodies.map((body, i) => JSON.stringify({
+    id: 7 + i, body, user: { login: 'dev' }, author_association: 'MEMBER', issue_url: 'https://api.github.com/repos/sample/atlas/issues/42',
+  })).join('\n'));
+  await ask('@prwatch Why is zero a problem?');
+  await pollOnce();
+  await ask('@prwatch Why is zero a problem?', '@prwatch And in the tests?');
+  await pollOnce();
+
+  const [, first, second] = await comments();
+  expect(first).toContain('ANSWER-1. Review: yes. First question: yes. First answer: no.');
+  expect(second).toContain('ANSWER-2. Review: yes. First question: yes. First answer: yes.');
+}, 60_000);
+
 it('reviews again without a failure after a stop in the middle of a review', async () => {
   await script('claude', `require('node:fs').writeFileSync(${JSON.stringify(path.join(dir, 'busy'))}, ''); setInterval(() => {}, 1000);`);
   start();

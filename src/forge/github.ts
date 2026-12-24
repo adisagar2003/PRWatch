@@ -208,9 +208,9 @@ export class GitHubForge implements ForgeAdapter {
     return (await this.ownComments(repo, pr)).some((body) => markersOf(body).includes(marker));
   }
 
-  async earlierReviews(repo: string, pr: number): Promise<string[]> {
+  async earlierReviews(repo: string, pr: number, markers = [MARKER]): Promise<string[]> {
     return (await this.ownComments(repo, pr))
-      .filter((body) => markersOf(body).includes(MARKER))
+      .filter((body) => markers.includes(body.split(/\r?\n/, 1)[0]))
       // Without the markers and the last line, which names PRWatch.
       .map((body) => body.replace(/<!-- prwatch[^>]*-->\n?/g, '').replace(/\n+---\n[^\n]*By \[PRWatch\][^\n]*\s*$/, '').trim())
       .reverse();

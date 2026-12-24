@@ -112,6 +112,19 @@ describe('GitHubForge', () => {
     expect(await new GitHubForge(exec).earlierReviews('a/b', 7)).toEqual(['Second.', 'First.\n\n---\nMore.']);
   });
 
+  it('earlierReviews also gives our own answers when chat asks for them', async () => {
+    const footer = '\n\n---\n👁️🌀 *By [PRWatch](https://x) · answered with `claude`*';
+    const { exec } = markerForge(lines(
+      { login: 'prwatch-bot', body: `${MARKER}\n${headMarker('a')}\nReview.` },
+      { login: 'eve', body: '<!-- prwatch-chat -->\nFake.' },
+      { login: 'prwatch-bot', body: '@prwatch why?' },
+      { login: 'prwatch-bot', body: `<!-- prwatch-chat -->\n> @prwatch why?\n\nBecause.${footer}` },
+    ));
+    expect(await new GitHubForge(exec).earlierReviews('a/b', 7, [MARKER, '<!-- prwatch-chat -->'])).toEqual([
+      '> @prwatch why?\n\nBecause.', 'Review.']);
+    expect(await new GitHubForge(exec).earlierReviews('a/b', 7)).toEqual(['Review.']);
+  });
+
   it('hasMarkerComment trusts only the first two lines, which PRWatch writes', async () => {
     const has = async (body: string, marker?: string) =>
       new GitHubForge(markerForge(lines({ login: 'prwatch-bot', body })).exec).hasMarkerComment('a/b', 7, marker);

@@ -49,7 +49,8 @@
 | 43 | A lost network or a GitHub problem no longer loses a review. PRWatch waits, and then posts the review that it already has | none (bug fix) | [70](https://github.com/adisagar2003/PRWatch/pull/70) | Merged. CI passed. | All earlier watcher tests had a network. A laptop sleeps, so test each step also without a network. |
 | 44 | `npm pack` always builds the current code. Before, a release could have no `prw` command, or old code without the security fixes. Release steps in `docs/RELEASE.md` | none (bug fix) | [71](https://github.com/adisagar2003/PRWatch/pull/71) | Merged. CI passed. | All tests ran the source code. Users run the package. Install the package and run the watcher tests on it. |
 | 45 | After an update, `prw` and the dashboard say when the watcher still runs the old code, and what to do. Ninth playbook review | none (bug fix) | [72](https://github.com/adisagar2003/PRWatch/pull/72) | Merged. CI passed. | An update is not complete when the files are new. The old program still ran, with the old security problems, and the app showed "daemon up". Test the update from the last release. My first version showed a false message on a system with no local socket. A review of the diff before the merge found it. |
-| 46 | Release notes for all changes since v1.2.0, and a full practice release of 1.3.0. Nothing was published | none (docs) | [73](https://github.com/adisagar2003/PRWatch/pull/73) | Merge when CI passes. | 44 merged PRs had no release notes. Write each note in the same cycle as the change, because it is slow to collect them later. |
+| 46 | Release notes for all changes since v1.2.0, and a full practice release of 1.3.0. Nothing was published | none (docs) | [73](https://github.com/adisagar2003/PRWatch/pull/73) | Merged. CI passed. | 45 merged PRs had no release notes. Write each note in the same cycle as the change, because it is slow to collect them later. |
+| 47 | A chat question also gives the agent its review and its earlier answers, so "why?" works. I also checked the dashboard server, chat and notifications for security problems and found none | none (bug fix; `chat` is off by default) | [74](https://github.com/adisagar2003/PRWatch/pull/74) | Merge when CI passes. | A question is about something. Test a second question, not only the first. The fix is on the same line as PR 26, so I updated PR 26. |
 
 ## Review after cycle 45
 
@@ -152,3 +153,5 @@
 - Line comments: a fix that is an empty text puts an empty line in place of the code, and does not delete the line. Check this on real GitHub first.
 - Ease of use: line comments, chat and the review profile need a change in `config.json`. Switches in the dashboard Settings are a new feature, so they wait for PR 27.
 - When the network stops while the agent works, the agent fails, and this counts as a failed review.
+- Chat: a question under a line comment gets no answer, because PRWatch reads only the main comments. This is a new feature, so it waits for PR 27.
+- Chat: when an answer fails, the person who asked sees nothing on GitHub. Only the log has the reason.
