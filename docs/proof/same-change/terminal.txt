@@ -1,0 +1,73 @@
+Real watcher, fake gh and agent, local Git repo. Each case: a review, then the change, then the next poll.
+
+# BEFORE (main)
+
+## The author selects "Update branch" (merge main into the PR)
+agent runs: 2, comments: 2
+**🔁 Re-review** — changes since `376283a`
+
+The agent runs: git diff 376283a HEAD
+ cart.js  | 30 ++++++++++++++++++++++++++++++
+ login.js | 30 ++++++++++++++++++++++++++++++
+ pay.js   | 30 ++++++++++++++++++++++++++++++
+ 3 files changed, 90 insertions(+)
+
+## The author rebases the PR on main
+agent runs: 2, comments: 1
+
+
+## Update branch, and one new commit
+agent runs: 2, comments: 2
+**🔁 Re-review** — changes since `3fc1207`
+
+The agent runs: git diff 3fc1207 HEAD
+ cart.js  | 30 ++++++++++++++++++++++++++++++
+ login.js | 30 ++++++++++++++++++++++++++++++
+ pay.js   | 30 ++++++++++++++++++++++++++++++
+ retry.js |  2 +-
+ 4 files changed, 91 insertions(+), 1 deletion(-)
+
+## The PR now targets another branch, and there is no push
+agent runs: 1, comments: 1
+
+
+## Three pushes before the next poll
+agent runs: 2, comments: 2
+**🔁 Re-review** — changes since `efd7116`
+
+The agent runs: git diff efd7116 HEAD
+ retry.js | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+# AFTER
+
+## The author selects "Update branch" (merge main into the PR)
+agent runs: 1, comments: 1
+skip sample/atlas#42: only the base branch changed
+
+## The author rebases the PR on main
+agent runs: 1, comments: 1
+skip sample/atlas#42: only the base branch changed
+
+## Update branch, and one new commit
+agent runs: 2, comments: 2
+**🔁 Re-review** — changes since `9dc0fcd`
+
+The agent runs: git diff 9dc0fcd HEAD
+ cart.js  | 30 ++++++++++++++++++++++++++++++
+ login.js | 30 ++++++++++++++++++++++++++++++
+ pay.js   | 30 ++++++++++++++++++++++++++++++
+ retry.js |  2 +-
+ 4 files changed, 91 insertions(+), 1 deletion(-)
+
+## The PR now targets another branch, and there is no push
+agent runs: 1, comments: 1
+
+
+## Three pushes before the next poll
+agent runs: 2, comments: 2
+**🔁 Re-review** — changes since `ec142ec`
+
+The agent runs: git diff ec142ec HEAD
+ retry.js | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)

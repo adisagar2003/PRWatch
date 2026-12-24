@@ -3,6 +3,7 @@
 // result. Every command takes an injectable `git` so tests can fake or record it.
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { DIFF_BASE } from '../forge/github.js';
 import { runCommand } from '../run-command.js';
 
 export type Git = (args: string[], cwd: string) => Promise<string>;
@@ -108,3 +109,24 @@ export async function defaultBranchFile(
   return git(['cat-file', 'blob', spec], dir);
 }
 
+/** What the PR itself changes at a commit, without the parts that move when the base branch moves. */
+async function ownChange(dir: string, commit: string, git: Git): Promise<string> {
+  const diff = await git(['diff', '--no-color', '--no-ext-diff', '--no-textconv', `${DIFF_BASE}...${commit}`], dir);
+  // The index line is the only sign that a binary file changed.
+  if (/^Binary files /m.test(diff)) return diff;
+  return diff.replace(/^index .*$/gm, '').replace(/^@@ -[\d,]+ \+[\d,]+ @@/gm, '@@');
+}
+
+/** Whether the PR changes the same lines as it did at the commit `since`, such as after "Update branch". */
+export async function sameChange(dir: string, since: string, git: Git = defaultGit): Promise<boolean> {
+  try {
+    // After a rebase, the old commit is not in the clone.
+    await git(['cat-file', '-e', since], dir)
+      .catch(() => git(['fetch', '--depth', '50', 'origin', since], dir));
+    await git(['merge-base', DIFF_BASE, since], dir)
+      .catch(() => git(['fetch', '--deepen=1000', 'origin', since], dir));
+    return (await ownChange(dir, since, git)) === (await ownChange(dir, 'HEAD', git));
+  } catch {
+    return false; // Not sure, so review it.
+  }
+}
