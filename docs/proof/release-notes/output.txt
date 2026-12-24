@@ -1,0 +1,33 @@
+Practice release of 1.3.0. The steps of docs/RELEASE.md ran in a separate folder.
+A fake gh got the last command, so nothing was published.
+
+$ npm version minor --no-git-tag-version
+v1.3.0
+$ npm ci && npm pack
+added 101 packages, and audited 102 packages in 2s
+prwatch-1.3.0.tgz
+$ awk ... CHANGELOG.md | gh release create v1.3.0 prwatch-1.3.0.tgz ... --notes-file -
+FAKE gh release create v1.3.0 prwatch-1.3.0.tgz --target main --title PRWatch 1.3.0 --notes-file -
+file exists: prwatch-1.3.0.tgz
+(the notes had only the text for 1.3.0)
+$ npm install -g prwatch-1.3.0.tgz
+added 43 packages in 3s
+$ prw --version
+1.3.0
+
+=== Tests in the practice folder ===
+types ok (1.3.0)
+All tests: 568 passed, 1 failed (known: "kills the whole process tree on timeout", cloud container)
+
+=== Update from the real v1.2.0 to the practice 1.3.0, same settings and history ===
+v1.2.0, first poll: 1 review(s)
+v1.2.0, after a push: 2 review(s)
+new version, no change: 2 review(s)
+new version, after a push: 3 review(s)
+new version, no change: 3 review(s)
+history 2 -> 2 -> 3
+back to v1.2.0 after a push: 4 review(s)
+(the result was the same with security off and built-in)
+
+=== prw 1.3.0 while the v1.2.0 watcher runs ===
+⚠ The watcher is an old version. Stop it, then run: prw daemon
