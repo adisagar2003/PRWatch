@@ -12,7 +12,17 @@
 | 6 | Secrets in common formats are removed before PRWatch posts a comment | none (security fix) | [33](https://github.com/adisagar2003/PRWatch/pull/33) | Merged. CI passed. | Put a safety check at the one place that all output goes through. |
 | 7 | A signed-out agent does not use up the attempts of a PR | none (bug fix) | [34](https://github.com/adisagar2003/PRWatch/pull/34) | Merged. CI passed. | Test the real CLI first. `opencode` works with no login, so a check before the review would block valid users. |
 | 8 | The first screen says what to fix: `gh` missing, `gh` signed out, or no agent | none (bug fix) | [35](https://github.com/adisagar2003/PRWatch/pull/35) | Merged. CI passed. | Start the app with nothing installed. The old advice named a command that the user did not have. |
-| 9 | Add any repo by name or GitHub link, also a team repo | none (bug fix) | [36](https://github.com/adisagar2003/PRWatch/pull/36) | Merge when CI passes. | Read the code around a small bug. The larger bug was next to it: team repos could not be added. |
+| 9 | Add any repo by name or GitHub link, also a team repo | none (bug fix) | [36](https://github.com/adisagar2003/PRWatch/pull/36) | Merged. CI passed. | Read the code around a small bug. The larger bug was next to it: team repos could not be added. |
+| 10 | PR text cannot leave its "untrusted" block in the review and chat prompts | none (security fix) | [37](https://github.com/adisagar2003/PRWatch/pull/37) | Merge when CI passes. | One prompt was already safe, and two were not. Use one shared function for a safety rule. |
+
+## Review after cycle 10
+
+| Found | Evidence | Playbook change |
+|---|---|---|
+| Two methods find different problems. | Use of the app found cycles 7 to 9. Reading where PR text goes found cycles 6 and 10. | Use both. For security, follow the PR text. |
+| A merge can break an open PR. | PRs 32 and 34 each made PR 26 conflict. | Check before the merge, and update the open PR in the same cycle. |
+| The fake full review is the most useful tool, but it is not in the repo. | Cycles 4 to 7 and 10 used it. It is lost if the container stops. | Next: add it to the repo and to CI. |
+| Shell quoting in test scripts gives false starts. | Cycle 10: the first replay sent bad JSON. | Check that the "before" run shows the bug. |
 
 ## Review after cycle 5
 
@@ -28,6 +38,7 @@
 - Security: conflict resolution also loads settings from the PR checkout (automatic pushes, so the owner decides).
 - Review quality: a second pass that tries to disprove each finding (uses more agent calls, so the owner decides).
 - Bug: after 3 failed reviews, a PR is never reviewed again, even after a new push (stored data, so the owner decides).
-- Tests: add the fake full review to CI.
+- Next: add the fake full review to the repo and to CI.
+- Bug: if `gh` fails, the dashboard shows 0 open PRs, as if the data were real.
 - Bug: a wrong repo name that is already in `config.json` fails at every check, with only "Not Found" in the log.
 - Bug: in a narrow terminal, one letter of the welcome text is missing.
