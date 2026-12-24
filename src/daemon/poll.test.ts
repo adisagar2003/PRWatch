@@ -46,3 +46,24 @@ it('survives a broken state file and never overwrites it', async () => {
   expect((await poll(vi.fn())).problem).toMatch(/invalid state/);
   expect(await fs.readFile(state, 'utf8')).toBe('{broken');
 });
+
+it('waits for a missing agent, and does not use up the attempts of a PR', async () => {
+  const PATH = process.env.PATH;
+  const bin = path.join(tmp, 'bin');
+  await fs.mkdir(bin);
+  process.env.PATH = bin; // No agent, and no gh: a poll that got further would log an error.
+  try {
+    const log = vi.fn();
+    await config('{"repos": ["a/b"], "agent": "codex"}');
+    let last = await poll(log);
+    expect(last.problem).toBe('codex is not installed, or not on your PATH');
+    await expect(fs.access(path.join(tmp, 'state.json'))).rejects.toThrow();
+
+    await fs.writeFile(path.join(bin, 'codex'), '#!/bin/sh\n', { mode: 0o755 });
+    last = await poll(log, last);
+    expect(last.problem).toBeUndefined();
+    expect(log).toHaveBeenLastCalledWith('polling again');
+  } finally {
+    process.env.PATH = PATH;
+  }
+});

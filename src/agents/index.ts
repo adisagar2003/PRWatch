@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { runCommand } from '../run-command.js';
 import type { AgentName } from '../config.js';
 
@@ -24,6 +26,22 @@ export interface AgentAdapter {
 
 const AUTH_TIMEOUT_MS = 10_000;
 
+/** Look on PATH the way spawn does, so "installed" means PRWatch can start it. */
+async function isExecutable(bin: string): Promise<boolean> {
+  const files = bin.includes('/')
+    ? [bin]
+    : (process.env.PATH ?? '').split(path.delimiter).filter(Boolean).map((dir) => path.join(dir, bin));
+  for (const file of files) {
+    try {
+      await fs.access(file, fs.constants.X_OK);
+      if ((await fs.stat(file)).isFile()) return true;
+    } catch {
+      // Not here. Try the next folder.
+    }
+  }
+  return false;
+}
+
 export function makeAgent(
   name: AgentName,
   bin: string,
@@ -34,14 +52,7 @@ export function makeAgent(
     name,
     hasAuthCheck: auth !== undefined,
     loginHint: auth?.login,
-    async isInstalled() {
-      try {
-        await runCommand('/usr/bin/which', [bin], { timeoutMs: 5_000 });
-        return true;
-      } catch {
-        return false;
-      }
-    },
+    isInstalled: () => isExecutable(bin),
     async checkAuth() {
       if (!(await this.isInstalled())) return 'missing';
       if (auth === undefined) return 'unknown';

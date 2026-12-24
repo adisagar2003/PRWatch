@@ -7,7 +7,17 @@
 | 1 | Website flags and the "Check your computer" step | `check` | [28](https://github.com/adisagar2003/PRWatch/pull/28) | Merged. CI passed. | Tests that run at the same time must not share files. One check gave a false result. |
 | 2 | The watcher survives a broken config or state file | none (bug fix) | [29](https://github.com/adisagar2003/PRWatch/pull/29) | Merged. CI passed. The live site loads. | Break the real app on purpose. This found a crash that the tests missed. |
 | 3 | `prw --help`, and a clear message for typos | none (bug fix) | [30](https://github.com/adisagar2003/PRWatch/pull/30) | Merged. CI passed. | Use the app as a new user: three wrong commands all opened the full-screen app. |
-| 4 | `prw daemon` shows its status in the terminal | none (bug fix) | [31](https://github.com/adisagar2003/PRWatch/pull/31) | Merge when CI passes. | A fake `gh`, a fake agent and a local Git repo can test a full review with no login. |
+| 4 | `prw daemon` shows its status in the terminal | none (bug fix) | [31](https://github.com/adisagar2003/PRWatch/pull/31) | Merged. CI passed. | A fake `gh`, a fake agent and a local Git repo can test a full review with no login. |
+| 5 | The watcher waits for a missing agent and does not give up on PRs | none (bug fix) | [32](https://github.com/adisagar2003/PRWatch/pull/32) | Merge when CI passes. | The fake full review found it at once. |
+
+## Review after cycle 5
+
+| Found | Evidence | Playbook change |
+|---|---|---|
+| Use of the real app finds more than reading code. | Cycles 2 to 5: four bugs, and all unit tests passed before each fix. | Reproduce the problem in the real app first. |
+| Parallel checks can give a false result. | Cycle 1: two runs shared one marker file. | One folder for each run. |
+| New app features cannot ship yet. | PR 27 waits for the owner. | Work on bugs and the website until it is merged. |
+| Open PRs can go out of date. | `main` changed four times while PRs 26 and 27 waited. | Check them against `main` in each cycle. |
 
 ## Ideas
 
