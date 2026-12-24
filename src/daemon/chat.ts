@@ -6,6 +6,7 @@
 // your agent subscription.
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { unwrapMarkdown } from '../review-comments.js';
 import type { ForgeAdapter, PR, PRComment } from '../forge/types.js';
 import { AgentUnavailableError, type AgentAdapter } from '../agents/index.js';
 import { MARKER } from '../forge/github.js';
@@ -71,7 +72,7 @@ export async function runChatJob(
     if (answer === '') throw new Error('agent gave an empty answer');
     const footer = `\n\n---\n👁️🌀 *By [PRWatch](${PRWATCH_URL}) · answered with \`${agent.name}\`*`;
     // A reply holding MARKER would make hasMarkerComment treat the PR as already reviewed.
-    const reply = `${quote(comment.body)}\n\n${answer}`.replaceAll(MARKER, '&lt;!-- prwatch --&gt;');
+    const reply = `${quote(comment.body)}\n\n${unwrapMarkdown(answer)}`.replaceAll(MARKER, '&lt;!-- prwatch --&gt;');
     await forge.postComment(repo, pr.number, `${CHAT_MARKER}\n${reply}${footer}`);
     log(`posted chat reply on ${repo}#${pr.number}`);
     return 'replied';

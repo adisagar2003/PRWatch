@@ -24,7 +24,8 @@
 | 18 | A very big PR gets a review. Before, it failed three times and was never reviewed | none (bug fix) | [45](https://github.com/adisagar2003/PRWatch/pull/45) | Merged. CI passed. | List the limits of each outside service, and test each limit. |
 | 19 | A small terminal shows every key and the whole welcome text | none (bug fix) | [46](https://github.com/adisagar2003/PRWatch/pull/46) | Merged. CI passed. | Look at the picture before you trust a passing test. The first fix passed, but a letter was still missing. |
 | 20 | `r` and then Enter opens "add a repo", and does not remove a repo. Long repo lists scroll. Fourth playbook review | none (bug fix) | [47](https://github.com/adisagar2003/PRWatch/pull/47) | Merged. CI passed. | Press Enter on each screen without reading it. The first choice must be safe. |
-| 21 | The background service can be turned off, and works when PATH has a space (WSL) | none (bug fix) | [48](https://github.com/adisagar2003/PRWatch/pull/48) | Merge when CI passes. | Use the real parser of a file format. `systemd-analyze verify` found the first bug, and also a mistake in my fix. |
+| 21 | The background service can be turned off, and works when PATH has a space (WSL) | none (bug fix) | [48](https://github.com/adisagar2003/PRWatch/pull/48) | Merged. CI passed. | Use the real parser of a file format. `systemd-analyze verify` found the first bug, and also a mistake in my fix. |
+| 22 | A short review is posted, and a fenced review does not show as code | none (bug fix) | [49](https://github.com/adisagar2003/PRWatch/pull/49) | Merge when CI passes. | Send many kinds of agent output through the real watcher. The good case passed; three other kinds lost or spoiled a paid review. |
 
 ## Review after cycle 20
 
