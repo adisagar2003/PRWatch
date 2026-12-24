@@ -21,7 +21,7 @@ const TESTISH = /(^|\/)(tests?|__tests__|spec|fixtures?|testdata|examples?)\/|\.
 
 const PLACEHOLDER = /example|sample|dummy|placeholder|changeme|your[_-]?|xxx|\*\*\*|<[^>]+>|\$\{|\{\{|process\.env|os\.environ|getenv|env\(|redacted|fake|test/i;
 
-const SECRET_RULES: LineRule[] = [
+export const SECRET_RULES: LineRule[] = [
   { id: 'secret/private-key', severity: 'critical', re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY( BLOCK)?-----/, message: 'Private key committed' },
   { id: 'secret/aws-access-key', severity: 'high', re: /\b(?:AKIA|ASIA|ABIA|ACCA)[0-9A-Z]{16}\b/, message: 'AWS access key id' },
   { id: 'secret/github-token', severity: 'high', re: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b/, message: 'GitHub token' },
