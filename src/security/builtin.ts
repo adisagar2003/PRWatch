@@ -101,11 +101,14 @@ const SUPPLY_RULES: LineRule[] = [
 
 // ---------- reviewer & tooling config ----------
 
-/** Files that steer AI agents or dev tools. A PR editing them can hijack the next agent run. */
-export const AGENT_CONFIG = /(^|\/)(CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|AGENT\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|\.clinerules|\.goosehints|\.aider\.conf\.yml|opencode\.jsonc?|\.mcp\.json|copilot-instructions\.md)$|(^|\/)\.(claude|codex|opencode|cursor|gemini|continue|roo|kiro|windsurf|amazonq)\/|^\.github\/(copilot|instructions|prompts|chatmodes)\//;
+/**
+ * Files that steer AI agents or dev tools. A PR editing them can hijack the next agent run.
+ * Case does not matter, because on most Macs claude.md is CLAUDE.md. A folder can also be a link, with no / at the end.
+ */
+export const AGENT_CONFIG = /(^|\/)(CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|AGENT\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|\.clinerules|\.goosehints|\.aider\.conf\.yml|opencode\.jsonc?|\.mcp\.json|copilot-instructions\.md)$|(^|\/)\.(claude|codex|opencode|cursor|gemini|continue|roo|kiro|windsurf|amazonq)(\/|$)|^\.github\/(copilot|instructions|prompts|chatmodes)(\/|$)/i;
 
 /** Files that tell security scanners what to ignore. */
-export const SCANNER_CONFIG = /(^|\/)(\.gitleaks\.toml|gitleaks\.toml|\.gitleaksignore|\.semgrepignore|\.semgrep\.ya?ml|\.semgrep\/|\.trivyignore|\.snyk|\.bandit|\.secrets\.baseline|osv-scanner\.toml|\.osv-scanner\.toml|\.trufflehogignore)/;
+export const SCANNER_CONFIG = /(^|\/)(\.gitleaks\.toml|gitleaks\.toml|\.gitleaksignore|\.semgrepignore|\.semgrep\.ya?ml|\.semgrep(\/|$)|\.trivyignore|\.snyk|\.bandit|\.secrets\.baseline|osv-scanner\.toml|\.osv-scanner\.toml|\.trufflehogignore)/i;
 
 const GOVERNANCE = /(^|\/)(CODEOWNERS|SECURITY\.md|\.github\/dependabot\.ya?ml|renovate\.json5?|\.github\/renovate\.json5?)$/;
 

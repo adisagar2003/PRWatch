@@ -5,6 +5,7 @@
 // keepInDiff drops comments GitHub would reject (one bad line fails the whole
 // batch). The agent's JSON is untrusted output, so everything is validated here.
 import type { LineComment } from './forge/types.js';
+import { unquotePath } from './git-path.js';
 
 export interface AgentLineComment extends LineComment {
   /** Replacement text for lines startLine..line, posted as a one-click suggestion. */
@@ -69,18 +70,10 @@ export function splitReview(output: string): {
   return { summary, comments, error: undefined, listed: parsed.length === 0 || comments.length > 0 };
 }
 
-const C_ESCAPES: Record<string, string> = { a: '\x07', b: '\b', t: '\t', n: '\n', v: '\v', f: '\f', r: '\r' };
-
 /** The new-side path from a `+++ ` header; undefined for /dev/null. Undoes git's C-style quoting. */
 function newPath(header: string): string | undefined {
   // Git appends a tab to names containing spaces, and quotes names with special or non-ASCII bytes.
-  let p = header.slice(4).replace(/\t$/, '');
-  if (p.startsWith('"') && p.endsWith('"')) {
-    const bytes = p.slice(1, -1).split(/(\\[0-7]{3}|\\.)/).map((part) =>
-      /^\\[0-7]{3}$/.test(part) ? Buffer.from([parseInt(part.slice(1), 8)])
-        : Buffer.from(part.startsWith('\\') ? C_ESCAPES[part[1]] ?? part[1] : part));
-    p = Buffer.concat(bytes).toString('utf8');
-  }
+  const p = unquotePath(header.slice(4).replace(/\t$/, ''));
   return p.startsWith('b/') ? p.slice(2) : undefined;
 }
 
