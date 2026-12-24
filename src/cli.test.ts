@@ -43,3 +43,16 @@ it('still prints the version', () => {
   expect(status).toBe(0);
   expect(stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
 }, 20_000);
+
+it('names the broken config file, without a stack trace', () => {
+  const file = path.join(home, 'config.json');
+  fs.writeFileSync(file, '{"agent": "claude",}');
+  try {
+    const { status, stderr } = prw();
+    expect(status).toBe(1);
+    expect(stderr).toContain(`prwatch: invalid config at ${file}`);
+    expect(stderr.trim().split('\n')).toHaveLength(1);
+  } finally {
+    fs.rmSync(file);
+  }
+}, 20_000);

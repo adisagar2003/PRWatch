@@ -74,3 +74,22 @@ it('checks again at once, so Refresh works as soon as the watcher starts', async
     server.close();
   }
 });
+
+it('warns about a wrong setting name', async () => {
+  await fs.writeFile(path.join(tmp, 'config.json'), '{"repos": [], "securty": "full"}');
+  expect((await snapshot()).warnings).toEqual(['config.json: "securty" is not a setting. Did you mean "security"?']);
+});
+
+it('reads the settings again at once, so Refresh works as soon as the name is correct', async () => {
+  await startWatcher();
+  await fs.writeFile(path.join(tmp, 'config.json'), '{"repos": [], "securty": "full"}');
+  const { server, url } = await serve();
+  try {
+    const get = async () => (await fetch(url + 'api')).json();
+    expect((await get()).warnings).toHaveLength(1);
+    await fs.writeFile(path.join(tmp, 'config.json'), '{"repos": [], "security": "full"}');
+    expect(await get()).toMatchObject({ warnings: [], mode: 'full' });
+  } finally {
+    server.close();
+  }
+});

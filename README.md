@@ -133,6 +133,8 @@ The full security pass uses Claude with the Read tool or Codex in read-only mode
 }
 ```
 
+If you write a name wrong, such as `securty`, PRWatch ignores that setting and tells you the correct name.
+
 | Key | Default | Notes |
 |---|---|---|
 | `repos` | `[]` | Array of `owner/name` strings. |

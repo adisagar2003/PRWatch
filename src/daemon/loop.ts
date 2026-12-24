@@ -1,6 +1,6 @@
 import type { SecurityEvidence } from '../security/types.js';
 import { ensureDirs, cacheDir } from '../paths.js';
-import { loadConfig, type Config } from '../config.js';
+import { loadConfig, settingProblems, type Config } from '../config.js';
 import {
   loadState, saveState as persistState, ensureRepoState,
   recordReviewed, recordFailure, recordConflictFailure, pruneConflictAttempts,
@@ -205,6 +205,8 @@ interface PollResult {
   /** Why this poll could not run. */
   problem?: string;
   repoProblems?: RepoProblems;
+  /** Wrong names in config.json that the log already has. */
+  settingProblems?: string[];
 }
 
 /** One poll. Never throws: a typo in config.json must not stop the watcher. */
@@ -213,10 +215,17 @@ export async function poll(
 ): Promise<PollResult> {
   let { waitMs } = last;
   const repoProblems: RepoProblems = last.repoProblems ?? new Map();
-  const keep = () => (repoProblems.size > 0 ? { repoProblems } : {});
+  let wrong = last.settingProblems ?? [];
+  const keep = () => ({
+    ...(repoProblems.size > 0 ? { repoProblems } : {}),
+    ...(wrong.length > 0 ? { settingProblems: wrong } : {}),
+  });
   try {
     const config = await loadConfig();
     waitMs = config.pollIntervalMinutes * 60_000;
+    const known = wrong;
+    wrong = settingProblems(config);
+    for (const text of wrong) if (!known.includes(text)) log(text);
     const agent = getAgent(config.agent);
     // Without this, every open PR fails three times and is never reviewed again.
     if (config.repos.length > 0 && !(await agent.isInstalled())) {
