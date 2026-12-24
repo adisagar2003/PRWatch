@@ -29,4 +29,4 @@ Flags are off by default. Remove a flag only after the owner approves the featur
 
 - Use one git worktree for each branch.
 - `kills the whole process tree on timeout` can fail in the cloud container, but passes in CI. Do not change the test.
-- Vercel deploys `web/` only. Read the deploy status with `gh api repos/adisagar2003/PRWatch/deployments`.
+- Vercel deploys `web/` only. Read the deploy status with `gh api repos/adisagar2003/PRWatch/deployments`, then open https://prwatch-one.vercel.app.
