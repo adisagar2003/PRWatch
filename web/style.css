@@ -382,6 +382,7 @@ figcaption a { color: var(--ink); }
   padding: 24px 0;
   counter-increment: step;
 }
+.setup li[hidden] { display: none; }
 .setup li::before {
   content: '0' counter(step);
   color: var(--rose);
