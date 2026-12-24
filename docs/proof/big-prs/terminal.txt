@@ -1,0 +1,15 @@
+$ npx vitest run src/daemon/full-review.test.ts -t "very big PR"
+# before the fix
+   × a very big PR > gets the security check when GitHub refuses to send the diff 822ms
+   × a very big PR > gets a review when the description is very long 544ms
+   × a very big PR > gets a shorter comment when the review is too long for GitHub 576ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
++ [2026-12-24T19:38:12.048Z] FAILED sample/atlas#42: gh exited 1: gh: Sorry, the diff exceeded the maximum number of lines (20000) (HTTP 406)
++ [2026-12-24T19:38:12.596Z] FAILED sample/atlas#42: spawn E2BIG
++ [2026-12-24T19:38:13.188Z] FAILED sample/atlas#42: gh exited 1: GraphQL: Body is too long (maximum is 65536 characters) (addComment)
+      Tests  3 failed | 6 skipped (9)
+# after the fix
+ ✓ src/daemon/full-review.test.ts > a very big PR > gets the security check when GitHub refuses to send the diff 987ms
+ ✓ src/daemon/full-review.test.ts > a very big PR > gets a review when the description is very long 644ms
+ ✓ src/daemon/full-review.test.ts > a very big PR > gets a shorter comment when the review is too long for GitHub 628ms
+      Tests  3 passed | 6 skipped (9)

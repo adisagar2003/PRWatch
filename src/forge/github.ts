@@ -49,8 +49,20 @@ export async function listUserRepos(
   return raw.map((r) => r.nameWithOwner);
 }
 
+/** GitHub refuses a longer comment. */
+const MAX_COMMENT = 65_536;
+const CUT = '\n\n✂️ This comment was too long. PRWatch cut the end.';
+
 /** Every text that PRWatch posts goes through here. Secrets first, because the second step changes the text. */
-const safeToPost = (text: string): string => quietMentions(hideSecrets(text));
+function safeToPost(text: string): string {
+  const hidden = hideSecrets(text);
+  let out = quietMentions(hidden);
+  // Cut before the second step, because a cut can turn code into normal text.
+  for (let keep = 60_000; out.length > MAX_COMMENT; keep -= 10_000) {
+    out = quietMentions(hidden.slice(0, keep)) + CUT;
+  }
+  return out;
+}
 
 export class GitHubForge implements ForgeAdapter {
   name = 'github';
@@ -58,6 +70,8 @@ export class GitHubForge implements ForgeAdapter {
   constructor(private exec: Exec = defaultExec) {}
 
   private login?: Promise<string>;
+  /** Where each cloned commit is, for localDiff. */
+  private clones = new Map<string, string>();
 
   /** The gh user prwatch posts as, looked up once; a failed lookup is retried next call. */
   private viewer(): Promise<string> {
@@ -116,7 +130,9 @@ export class GitHubForge implements ForgeAdapter {
     await this.exec('git', ['checkout', 'prwatch-pr'], { cwd: dir });
     // May be newer than the PR listing if the author pushed in between.
     const { stdout } = await this.exec('git', ['rev-parse', 'HEAD'], { cwd: dir });
-    return stdout.trim();
+    const head = stdout.trim();
+    this.clones.set(head, dir);
+    return head;
   }
 
   async listCommentsSince(repo: string, since: string): Promise<PRComment[]> {
@@ -167,9 +183,27 @@ export class GitHubForge implements ForgeAdapter {
 
   async getDiff(repo: string, baseRef: string, headSha: string): Promise<string> {
     // Not `gh pr diff`: that follows the live head, which may have moved since the clone.
-    const { stdout } = await this.exec('gh', [
-      'api', '-H', 'Accept: application/vnd.github.diff', `repos/${repo}/compare/${baseRef}...${headSha}`,
-    ]);
+    try {
+      const { stdout } = await this.exec('gh', [
+        'api', '-H', 'Accept: application/vnd.github.diff', `repos/${repo}/compare/${baseRef}...${headSha}`,
+      ]);
+      return stdout;
+    } catch (e) {
+      // GitHub refuses to send a diff with more than 300 files or 20,000 lines.
+      const dir = this.clones.get(headSha);
+      if (dir === undefined) throw e;
+      return this.localDiff(dir, baseRef, headSha).catch(() => { throw e; });
+    }
+  }
+
+  /** The same diff, made from the clone. */
+  private async localDiff(dir: string, base: string, head: string): Promise<string> {
+    // The clone is shallow, so the common commit can be missing.
+    await this.exec('git', ['fetch', '--unshallow', 'origin'], { cwd: dir }).catch(() => { /* already complete */ });
+    await this.exec('git', ['fetch', 'origin', base], { cwd: dir });
+    const { stdout } = await this.exec('git', [
+      'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', `FETCH_HEAD...${head}`,
+    ], { cwd: dir });
     return stdout;
   }
 

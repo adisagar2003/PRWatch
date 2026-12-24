@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -23,17 +23,23 @@ const sha = (ref) => git('-C', origin, 'rev-parse', ref).trim();
 if (all === 'auth status') process.exit(0);
 else if (all.startsWith('api user')) console.log('me');
 else if (all.includes('pulls?state=open')) console.log(JSON.stringify([{
-  number: 42, title: 'Make retries configurable', body: '', created_at: '2099-01-01T00:00:00Z', user: { login: 'dev' },
+  number: 42, title: 'Make retries configurable', body: fs.existsSync(path.join(dir, 'body.txt')) ? fs.readFileSync(path.join(dir, 'body.txt'), 'utf8') : '', created_at: '2099-01-01T00:00:00Z', user: { login: 'dev' },
   head: { ref: 'retries', sha: sha('refs/pull/42/head'), repo: { full_name: 'sample/atlas' } },
   base: { ref: 'main', sha: sha('main') },
 }]));
 else if (all.endsWith('pulls/42')) console.log(JSON.stringify({ state: 'open', mergeable: true }));
 else if (all.includes('issues/42/comments')) for (const body of comments) console.log(JSON.stringify({ login: 'me', body }));
 else if (all.includes('issues/comments')) console.log(fs.existsSync(path.join(dir, 'asks.txt')) ? fs.readFileSync(path.join(dir, 'asks.txt'), 'utf8') : '');
-else if (all.includes('/compare/')) console.log(git('-C', origin, 'diff', 'main', 'refs/pull/42/head'));
+else if (all.includes('/compare/')) {
+  const diff = git('-C', origin, 'diff', 'main...refs/pull/42/head');
+  if (diff.split('\\n').length > 20000) { console.error('gh: Sorry, the diff exceeded the maximum number of lines (20000) (HTTP 406)'); process.exit(1); }
+  console.log(diff);
+}
 else if (all.startsWith('repo clone')) git('clone', '-q', 'file://' + origin, args[3], '--depth', '50');
 else if (all.startsWith('pr comment')) {
-  comments.push(fs.readFileSync(args[args.indexOf('--body-file') + 1], 'utf8'));
+  const text = fs.readFileSync(args[args.indexOf('--body-file') + 1], 'utf8');
+  if (text.length > 65536) { console.error('GraphQL: Body is too long (maximum is 65536 characters) (addComment)'); process.exit(1); }
+  comments.push(text);
   fs.writeFileSync(file, JSON.stringify(comments));
 } else { console.error('fake gh: unexpected ' + all); process.exit(1); }
 `;
@@ -134,6 +140,46 @@ it('reviews the PR code, hides secrets, and posts one time for each push', async
   expect(posted[1]).toContain('Re-review');
   expect(posted[1]).toContain('n ?? 3');
 }, 60_000);
+
+describe('a very big PR', () => {
+  it('gets the security check when GitHub refuses to send the diff', async () => {
+    await fs.writeFile(path.join(dir, 'home', 'config.json'), '{"repos":["sample/atlas"],"notifications":false,"security":"builtin"}');
+    // More commits than the clone has, and a newer main, so the common commit must be fetched.
+    const step = 'commit refs/pull/42/head\ncommitter dev <dev@example.com> 1700000000 +0000\ndata 4\nstep\n';
+    execFileSync('git', ['-C', path.join(dir, 'origin'), 'fast-import', '--quiet'], {
+      input: step + 'from refs/pull/42/head^0\n\n' + `${step}\n`.repeat(59),
+    });
+    git('checkout', '-q', 'main');
+    await fs.writeFile(path.join(dir, 'origin', 'other.js'), `const other = 'AKIA${'ZXCVBNMASDFGHJKL'}';\n`);
+    git('add', '.');
+    git('commit', '-qm', 'not in the PR');
+    await push('const row = 1;\n'.repeat(21_000) + `const key = 'AKIA${'QWERTYUIOPASDFGH'}';\n`);
+    await pollOnce();
+    expect(await log()).not.toContain('FAILED');
+    const [review] = await comments();
+    expect(review).toContain('**Security: Block**');
+    expect(review).toContain('retry.js:21001');
+    expect(review).not.toContain('other.js');
+    expect(review).toContain(REVIEW);
+  }, 60_000);
+
+  it('gets a review when the description is very long', async () => {
+    await fs.writeFile(path.join(dir, 'body.txt'), '\u6f22'.repeat(65_000));
+    await pollOnce();
+    expect(await log()).not.toContain('FAILED');
+    expect(await comments()).toHaveLength(1);
+  }, 60_000);
+
+  it('gets a shorter comment when the review is too long for GitHub', async () => {
+    await script('claude', `console.log(${JSON.stringify(REVIEW)} + ' Ask @octocat.'.repeat(5000));`);
+    await pollOnce();
+    expect(await log()).not.toContain('FAILED');
+    const [review] = await comments();
+    expect(review).toContain(REVIEW);
+    expect(review).toMatch(/This comment was too long\. PRWatch cut the end\.$/);
+    expect(review).not.toContain('@octocat');
+  }, 60_000);
+});
 
 it('answers a question one time, and notifies nobody', async () => {
   await fs.writeFile(path.join(dir, 'home', 'config.json'), '{"repos":["sample/atlas"],"notifications":false,"chat":true}');
