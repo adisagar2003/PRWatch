@@ -64,6 +64,9 @@ function safeToPost(text: string): string {
   return out;
 }
 
+/** The local branch to compare a PR with. The prompts name it. */
+export const DIFF_BASE = 'prwatch-base';
+
 export class GitHubForge implements ForgeAdapter {
   name = 'github';
 
@@ -72,6 +75,8 @@ export class GitHubForge implements ForgeAdapter {
   private login?: Promise<string>;
   /** Where each cloned commit is, for localDiff. */
   private clones = new Map<string, string>();
+  /** The branch that each listed PR targets, for clone. */
+  private targets = new Map<string, string>();
 
   /** The gh user prwatch posts as, looked up once; a failed lookup is retried next call. */
   private viewer(): Promise<string> {
@@ -92,6 +97,7 @@ export class GitHubForge implements ForgeAdapter {
       created_at: string; head: { ref: string; sha: string; repo: { full_name: string } | null };
       base: { ref: string; sha: string }; user: { login: string };
     }>;
+    for (const p of raw) this.targets.set(`${repo}#${p.number}`, p.base.ref);
     return raw.map((p) => ({
       number: p.number,
       title: p.title,
@@ -132,7 +138,29 @@ export class GitHubForge implements ForgeAdapter {
     const { stdout } = await this.exec('git', ['rev-parse', 'HEAD'], { cwd: dir });
     const head = stdout.trim();
     this.clones.set(head, dir);
+    await this.fetchTarget(repo, pr, dir);
     return head;
+  }
+
+  /**
+   * Point the local branch prwatch-base at the branch that the PR targets. The clone has only the
+   * default branch, and too few commits for an old PR, so `git diff` would be wrong or fail.
+   */
+  private async fetchTarget(repo: string, pr: number, dir: string): Promise<void> {
+    const git = (...args: string[]) => this.exec('git', args, { cwd: dir });
+    const target = this.targets.get(`${repo}#${pr}`);
+    await git('branch', '--force', DIFF_BASE, 'origin/HEAD').catch(() => { /* no default branch */ });
+    if (target === undefined) return;
+    const branch = `+refs/heads/${target}:refs/heads/${DIFF_BASE}`;
+    try {
+      await git('fetch', '--depth', '50', 'origin', branch);
+      for (const more of ['--deepen=1000', '--unshallow']) {
+        if (await git('merge-base', DIFF_BASE, 'HEAD').then(() => true, () => false)) return;
+        await git('fetch', more, 'origin', branch, `pull/${pr}/head`);
+      }
+    } catch {
+      // The target branch is gone, or the two have no common commit. Use what the clone has.
+    }
   }
 
   async listCommentsSince(repo: string, since: string): Promise<PRComment[]> {
