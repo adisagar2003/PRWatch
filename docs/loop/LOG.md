@@ -42,7 +42,19 @@
 | 36 | PRWatch hides more secrets before it posts: 13 more token formats, and random values next to a name such as `password` | none (security fix) | [63](https://github.com/adisagar2003/PRWatch/pull/63) | Merged. CI passed. | The app posted 23 of 27 test secrets. One was the AWS secret key, which the README says is hidden. Test each promise with a list of real examples, and measure false alarms on real text. |
 | 37 | A wrong name in `config.json` gives a message with the correct name (watcher, `prw`, dashboard). A typo no longer makes `prw` crash | none (bug fix: `"securty": "full"` left the scan off with no message) | [64](https://github.com/adisagar2003/PRWatch/pull/64) | Merged. CI passed. | Test the repair too, not only the message: after the correction, Refresh still showed the old message. |
 | 38 | Settings can be saved again after a save that stopped, such as at a power cut | none (bug fix) | [65](https://github.com/adisagar2003/PRWatch/pull/65) | Merged. CI passed. | My first version lost 39 of 1968 changes. All its tests passed; only a stress test with real programs, on the old and the new code, found it. |
-| 39 | An author can no longer stop the review of a PR with a description that makes the prompt too long | none (security fix) | [66](https://github.com/adisagar2003/PRWatch/pull/66) | Merge when CI passes. | An earlier limit counted characters before the escape, so 20,000 characters became 120,000. Measure what the program gets, not what goes in. Cycle 35 added text to the same prompt and did not measure the total. |
+| 39 | An author can no longer stop the review of a PR with a description that makes the prompt too long | none (security fix) | [66](https://github.com/adisagar2003/PRWatch/pull/66) | Merged. CI passed. | An earlier limit counted characters before the escape, so 20,000 characters became 120,000. Measure what the program gets, not what goes in. Cycle 35 added text to the same prompt and did not measure the total. |
+| 40 | An author can no longer make a bad commit look already reviewed. PRWatch trusts only the markers that it wrote. Eighth playbook review | none (security fix) | [67](https://github.com/adisagar2003/PRWatch/pull/67) | Merge when CI passes. | Text from the agent went into the same place as data that PRWatch trusts. Ask of each rule that skips a review: can the author make it true? |
+
+## Review after cycle 40
+
+| Found | Evidence | Playbook change |
+|---|---|---|
+| "Compare the promises with the code" works. | New since cycle 35. Cycle 36: the README said that AWS tokens are removed, but 23 of 27 secrets were posted. | Keep it. |
+| Authors can try to avoid the review. No earlier cycle looked for this. | Cycles 39 and 40: two ways, both proven with the real watcher. | For each rule that skips or stops a review, ask if the author can cause it. |
+| My own changes caused problems. | Cycle 38: a new lock lost 39 of 1968 changes, found before the merge. Cycle 39: text from cycle 35 made the prompt too long, found after the merge. | Two rules: stress test, and measure the prompt size. |
+| The message was tested, but not the repair. | Cycle 37: after the correction, Refresh still showed the old message. | Test the repair too. |
+| Wait for CI was too short. | Cycle 36: the script stopped after 75 seconds, and CI needed 72 seconds plus the start. | Wait for up to 2 minutes. |
+| One rule had no use. | "Check a generated file with its real parser": no use in cycles 31 to 40. | Removed. |
 
 ## Review after cycle 35
 
@@ -120,3 +132,4 @@
 - New feature: `prw review <PR link>` for a PR that was open before (behind a flag, so it waits for PR 27).
 - Security: the conflict job runs `git commit` and `git push` after the agent. An agent that can write in `.git` could add a Git hook that then runs. This is about automatic pushes, so the owner decides.
 - Paid reviews: a draft PR gets a review, and again after each push. Many tools skip drafts. A new setting needs a flag, so it waits for PR 27.
+- Small gap: with security off, a push that only moves the same lines to another place, with the same text around them, looks like "only the base branch changed" and gets no review. Found by reading the code.

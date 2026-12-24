@@ -27,19 +27,19 @@ Flags are off by default. Remove a flag only after the owner approves the featur
 
 ## Working notes
 
-- To find bugs, use the app as a new user. On each page, check that it says what happened and what to do. Run the commands that a prompt gives, and count the agent runs for each GitHub action. To find security problems, follow the PR text: into the prompt, onto the disk, and out to GitHub.
+- To find bugs, use the app as a new user. On each page, check that it says what happened and what to do. Then do that, and check that the message goes away. Run the commands that a prompt gives, and count the agent runs for each GitHub action. To find security problems, follow the PR text: into the prompt, onto the disk, and out to GitHub.
 - Before you add a delete or a retry, find who else uses the same data.
 - To test an agent error, use the real CLI with a temporary home folder and a local server that sends the error. Do not use a real login.
 - Use one git worktree for each branch, and one temporary folder for each test run.
 - If a test takes more than a few seconds, measure it. Test the whole text on a screen, not a part of it.
 - Test the watcher with `src/daemon/full-review.test.ts`: a fake `gh`, a fake agent and a local Git repo. No login is necessary. Add a case there for each watcher bug. Make the fake like real GitHub: a default branch, other target branches, many repos. Test data must be possible in the real app. Also use unusual input: other languages, emoji, long text, control codes, links and renamed files.
+- For each rule that skips or stops a review, ask if the PR author can cause it.
 - After you find one way around a security check, look for more before you write the fix.
 - Compare what the prompts, the README and the website promise with what the code does.
 - Limit each browser wait to 4 seconds.
 - Put a new import last in its list. In cycles 37 and 38, an import line was the only conflict with an open PR.
 - When you add text to a prompt, measure the largest total size with `<`, emoji and Japanese text.
 - For code that several programs run at the same time, also do a stress test with real programs, on the old and the new code.
-- Check a generated file with its real parser.
-- A test must wait for the result, not for a fixed time. If CI fails, find the cause before you run it again.
+- A test must wait for the result, not for a fixed time. If CI fails, find the cause before you run it again. Wait for CI for up to 2 minutes.
 - `kills the whole process tree on timeout` can fail in the cloud container, but passes in CI. Do not change the test.
 - Vercel deploys `web/` only. Read the deploy status with `gh api repos/adisagar2003/PRWatch/deployments`, then open https://prwatch-one.vercel.app.

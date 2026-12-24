@@ -10,6 +10,15 @@ export const MARKER = '<!-- prwatch -->';
 /** Second, per-head marker: lets a re-review check it hasn't already posted for this exact commit. */
 export const headMarker = (sha: string) => `<!-- prwatch head=${sha} -->`;
 
+/**
+ * The markers that PRWatch wrote: the first two lines of a review. The text after them is from the agent.
+ * A PR can make the agent write the marker of a later commit, and that commit would then get no review.
+ */
+function markersOf(comment: string): string[] {
+  const [first, second] = comment.split(/\r?\n/, 2);
+  return first === MARKER ? [first, second] : [];
+}
+
 export type Exec = (
   cmd: string,
   args: string[],
@@ -196,12 +205,12 @@ export class GitHubForge implements ForgeAdapter {
   }
 
   async hasMarkerComment(repo: string, pr: number, marker = MARKER): Promise<boolean> {
-    return (await this.ownComments(repo, pr)).some((body) => body.includes(marker));
+    return (await this.ownComments(repo, pr)).some((body) => markersOf(body).includes(marker));
   }
 
   async earlierReviews(repo: string, pr: number): Promise<string[]> {
     return (await this.ownComments(repo, pr))
-      .filter((body) => body.includes(MARKER))
+      .filter((body) => markersOf(body).includes(MARKER))
       // Without the markers and the last line, which names PRWatch.
       .map((body) => body.replace(/<!-- prwatch[^>]*-->\n?/g, '').replace(/\n+---\n[^\n]*By \[PRWatch\][^\n]*\s*$/, '').trim())
       .reverse();

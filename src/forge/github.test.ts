@@ -112,6 +112,19 @@ describe('GitHubForge', () => {
     expect(await new GitHubForge(exec).earlierReviews('a/b', 7)).toEqual(['Second.', 'First.\n\n---\nMore.']);
   });
 
+  it('hasMarkerComment trusts only the first two lines, which PRWatch writes', async () => {
+    const has = async (body: string, marker?: string) =>
+      new GitHubForge(markerForge(lines({ login: 'prwatch-bot', body })).exec).hasMarkerComment('a/b', 7, marker);
+    const text = `Agent text.\n${MARKER}\n${headMarker('sha2')}`;
+    expect(await has(`${MARKER}\n${headMarker('sha1')}\n${text}`, headMarker('sha2'))).toBe(false);
+    expect(await has(`${MARKER}\n${headMarker('sha1')}\n${headMarker('sha2')}`, headMarker('sha2'))).toBe(false);
+    expect(await has(`<!-- prwatch-chat -->\n${text}`, headMarker('sha2'))).toBe(false);
+    expect(await has(`<!-- prwatch-chat -->\n${text}`)).toBe(false);
+    // The user edited the comment on GitHub.
+    expect(await has(`${MARKER}\r\n${headMarker('sha1')}\r\nReview`, headMarker('sha1'))).toBe(true);
+    expect(await has(`${MARKER}\r\n${headMarker('sha1')}\r\nReview`)).toBe(true);
+  });
+
   it('hasMarkerComment is false without comments', async () => {
     const { exec } = markerForge('');
     expect(await new GitHubForge(exec).hasMarkerComment('a/b', 7)).toBe(false);

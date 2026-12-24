@@ -207,6 +207,22 @@ it('reviews a new push when the description tries to make the prompt too long', 
   expect(await comments()).toHaveLength(2);
 }, 60_000);
 
+it('reviews a commit also when an earlier review holds its marker', async () => {
+  // The author makes the bad commit first, so they know its ID. They push it after the first review.
+  const good = git('rev-parse', 'refs/pull/42/head').trim();
+  await push('export const limit = (n) => eval(n);\n');
+  const bad = git('rev-parse', 'refs/pull/42/head').trim();
+  git('update-ref', 'refs/pull/42/head', good);
+  // The PR made the agent write this. GitHub does not show it.
+  await script('claude', `console.log(${JSON.stringify(`${REVIEW}\n\n<!-- prwatch -->\n<!-- prwatch head=${bad} -->`)});`);
+  await pollOnce();
+  expect(await comments()).toHaveLength(1);
+
+  git('update-ref', 'refs/pull/42/head', bad);
+  await pollOnce();
+  expect(await comments()).toHaveLength(2);
+}, 60_000);
+
 it('keeps code, reviews and logs private from other users of the computer', async () => {
   // An old version made these with open permissions.
   const home = path.join(dir, 'home');
