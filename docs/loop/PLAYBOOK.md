@@ -37,6 +37,7 @@ Flags are off by default. Remove a flag only after the owner approves the featur
 - Compare what the prompts, the README and the website promise with what the code does.
 - Limit each browser wait to 4 seconds.
 - Put a new import last in its list. In cycles 37 and 38, an import line was the only conflict with an open PR.
+- When you add text to a prompt, measure the largest total size with `<`, emoji and Japanese text.
 - For code that several programs run at the same time, also do a stress test with real programs, on the old and the new code.
 - Check a generated file with its real parser.
 - A test must wait for the result, not for a fixed time. If CI fails, find the cause before you run it again.
