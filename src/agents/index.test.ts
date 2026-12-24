@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { makeAgent, agents, getAgent } from './index.js';
+import { makeAgent, agents, getAgent, SignedOutError } from './index.js';
 import { killActiveProcessGroups } from '../run-command.js';
 
 let tmp: string;
@@ -85,6 +85,33 @@ describe('agent adapters', () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it('review says how to sign in when the CLI reports that it is signed out', async () => {
+    const run = async (name: 'claude' | 'codex' | 'opencode', script: string) => {
+      const agent = makeAgent(name, await writeScript(`out-${name}`, script), (p) => [p]);
+      return agent.review({ cwd: tmp, prompt: 'x', timeoutMs: 5000 }).then((out) => out.trim(), (e: Error) => e);
+    };
+    const codex = 'echo "Error: Not logged in. Run codex login or set CODEX_API_KEY." >&2; exit 1';
+    const claude = 'echo "Not logged in · Please run /login"';
+    for (const result of [
+      await run('codex', `head -c 2000 /dev/zero | tr "\\0" w >&2; echo >&2; ${codex}`),
+      await run('claude', `${claude}; exit 1`),
+      await run('claude', claude), // Must not become a chat reply on GitHub.
+    ]) {
+      expect(result).toBeInstanceOf(SignedOutError);
+    }
+    expect(String(await run('codex', codex))).toContain('codex is signed out. Run `codex login`');
+
+    // A PR can make an agent say these words. Only the CLI's own message counts.
+    const review = 'Summary: this change prints "Not logged in · Please run /login" too often.';
+    expect(await run('claude', `echo '${review}'`)).toBe(review);
+    expect(await run('codex', `${codex.replace('; exit 1', '')}; echo "timed out" >&2; exit 1`)).not.toBeInstanceOf(SignedOutError);
+  });
+
+  it('an error shows the end of the output, where the reason is', async () => {
+    const agent = makeAgent('claude', await writeScript('long-error', 'head -c 2000 /dev/zero | tr "\\0" w >&2; echo "the reason" >&2; exit 1'), (p) => [p]);
+    await expect(agent.review({ cwd: tmp, prompt: 'x', timeoutMs: 5000 })).rejects.toThrow(/the reason/);
   });
 
   it('checkAuth reports missing when the binary is not on PATH', async () => {

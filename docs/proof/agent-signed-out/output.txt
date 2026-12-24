@@ -1,0 +1,30 @@
+Real daemon and the real codex CLI (0.180.0), signed out and with no network. gh and the Git repo are fake.
+After about 10 seconds a fake agent replaces codex, as if you signed in. The poll interval is 1.8 seconds.
+
+== before
+18:12  daemon started
+Watching 1 repo with codex. Checks every 0.03 min. Press Ctrl+C to stop.
+18:12  reviewing sample/atlas#42 "Make retries configurable" with codex
+18:12  FAILED sample/atlas#42: codex exited 1: ... (a codex warning about the test folder; the real reason was cut off)
+18:12  reviewing sample/atlas#42 "Make retries configurable" with codex
+18:12  FAILED sample/atlas#42: codex exited 1: ... (a codex warning about the test folder; the real reason was cut off)
+18:13  reviewing sample/atlas#42 "Make retries configurable" with codex
+18:13  FAILED sample/atlas#42: codex exited 1: ... (a codex warning about the test folder; the real reason was cut off)
+18:13  daemon stopping (SIGINT)
+reviewed: [] given up: [ 42 ] history: failed,failed,failed
+
+== after
+18:13  daemon started
+Watching 1 repo with codex. Checks every 0.03 min. Press Ctrl+C to stop.
+18:13  reviewing sample/atlas#42 "Make retries configurable" with codex
+18:13  poll failed, will retry: codex is signed out. Run `codex login`
+Still running. Fix the problem and prwatch will continue.
+18:13  reviewing sample/atlas#42 "Make retries configurable" with codex
+18:13  reviewing sample/atlas#42 "Make retries configurable" with codex
+18:13  reviewing sample/atlas#42 "Make retries configurable" with codex
+18:13  reviewing sample/atlas#42 "Make retries configurable" with codex
+18:13  reviewing sample/atlas#42 "Make retries configurable" with codex
+18:13  posted review for sample/atlas#42
+18:13  polling again
+18:13  daemon stopping (SIGINT)
+reviewed: [ 42 ] given up: [] history: posted

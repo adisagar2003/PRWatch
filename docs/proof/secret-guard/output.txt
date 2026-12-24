@@ -1,0 +1,31 @@
+The comment that PRWatch posts when the agent quotes a private key and a token.
+The app is real. gh, the agent, the key and the token are fake. Nothing reached GitHub.
+
+== before
+<!-- prwatch -->
+<!-- prwatch head=233896437a1ae0e42ee80e5460156324ec71fc9e -->
+Summary: a limit of zero still gives three retries.
+
+(BEGIN of private key)
+FAKEfakeFAKE... (fake key line, shortened here)
+FAKEfakeFAKE... (fake key line, shortened here)
+FAKEfakeFAKE... (fake key line, shortened here)
+(END of private key)
+
+Token: ghp_a1B2... (fake token, shortened here)
+
+---
+👁️🌀 *By [PRWatch](https://github.com/adisagar2003/PRWatch) · reviewed with `claude`*
+== after
+<!-- prwatch -->
+<!-- prwatch head=233896437a1ae0e42ee80e5460156324ec71fc9e -->
+Summary: a limit of zero still gives three retries.
+
+[secret removed]
+
+Token: [secret removed]
+
+---
+👁️🌀 *By [PRWatch](https://github.com/adisagar2003/PRWatch) · reviewed with `claude`*
+
+🔒 PRWatch removed 2 possible secrets. Check this PR with care.

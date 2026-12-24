@@ -7,7 +7,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { ForgeAdapter, PR, PRComment } from '../forge/types.js';
-import type { AgentAdapter } from '../agents/index.js';
+import { SignedOutError, type AgentAdapter } from '../agents/index.js';
 import { MARKER } from '../forge/github.js';
 import { buildChatPrompt } from '../prompt.js';
 import { writeDiffFiles } from './diff-files.js';
@@ -79,6 +79,7 @@ export async function runChatJob(
     log(`posted chat reply on ${repo}#${pr.number}`);
     return 'replied';
   } catch (e) {
+    if (e instanceof SignedOutError) throw e; // Not the PR's fault, so it must not count as a failure.
     log(`CHAT FAILED ${repo}#${pr.number}: ${(e as Error).message}`);
     return 'failed';
   } finally {

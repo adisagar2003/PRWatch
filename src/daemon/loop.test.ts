@@ -7,7 +7,7 @@ import { tick } from './loop.js';
 import { ensureRepoState, MAX_ATTEMPTS, type State } from '../state.js';
 import { DEFAULT_CONFIG, type Config } from '../config.js';
 import type { ForgeAdapter, PR } from '../forge/types.js';
-import type { AgentAdapter } from '../agents/index.js';
+import { SignedOutError, type AgentAdapter } from '../agents/index.js';
 
 let tmp: string;
 
@@ -65,6 +65,37 @@ function makeDeps(
     now: () => new Date('2026-07-23T00:00:00Z'),
   };
 }
+
+describe('a signed-out agent', () => {
+  const signedOut: AgentAdapter = { ...okAgent, review: async () => { throw new SignedOutError('claude'); } };
+
+  it('stops the poll and keeps the attempts of each PR', async () => {
+    const forge = fakeForge([mkPr(1, '2026-07-22T00:00:00Z'), mkPr(2, '2026-07-22T00:00:00Z')]);
+    const state: State = { lastTickAt: null, repos: {} };
+    for (let i = 0; i < MAX_ATTEMPTS + 1; i++) {
+      await expect(tick(makeDeps(forge, signedOut, state))).rejects.toThrow(/claude is signed out/);
+    }
+    expect(state.active).toBeNull();
+    expect(state.history ?? []).toEqual([]);
+    expect(state.repos['a/b'].failed).toEqual([]);
+
+    await tick(makeDeps(forge, okAgent, state));
+    expect(state.repos['a/b'].reviewed).toEqual([1, 2]);
+  });
+
+  it('answers a chat question after you sign in', async () => {
+    const forge = fakeForge([mkPr(1, '2026-07-01T00:00:00Z')]);
+    forge.listCommentsSince = async () => [
+      { id: 7, pr: 1, author: 'adi', association: 'OWNER', body: '@prwatch why?' },
+    ] as Awaited<ReturnType<ForgeAdapter['listCommentsSince']>>;
+    const state: State = { lastTickAt: null, repos: {} };
+    ensureRepoState(state, 'a/b', new Date('2026-07-21T00:00:00Z')).chatSince = '2026-07-21T00:00:00Z';
+    await expect(tick(makeDeps(forge, signedOut, state, { chat: true }))).rejects.toThrow(/signed out/);
+    expect(forge.postComment).not.toHaveBeenCalled();
+    await tick(makeDeps(forge, okAgent, state, { chat: true }));
+    expect(forge.postComment).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('tick', () => {
   it('reviews only new PRs and records them in the ledger', async () => {

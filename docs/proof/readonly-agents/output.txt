@@ -44,3 +44,5 @@ full.diff:
 +const limit = opts.limit || 3;
 
 After the merge with main: 327 passed, 1 failed (the same container failure).
+
+After the second merge with main: 338 passed, 1 failed (the same container failure).

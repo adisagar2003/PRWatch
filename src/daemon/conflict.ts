@@ -5,7 +5,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { ForgeAdapter, PR } from '../forge/types.js';
-import type { AgentAdapter } from '../agents/index.js';
+import { SignedOutError, type AgentAdapter } from '../agents/index.js';
 import { buildConflictPrompt } from '../prompt.js';
 import {
   mergeBase, unmergedPaths, hasConflictMarkers, changedOutside, stageAll, commitMerge, pushBranch,
@@ -85,6 +85,7 @@ export async function runConflictJob(
     log(`pushed conflict resolution for ${repo}#${pr.number}`);
     return 'resolved';
   } catch (e) {
+    if (e instanceof SignedOutError) throw e; // Not the PR's fault, so it must not count as a failure.
     log(`CONFLICT FAILED ${repo}#${pr.number}: ${(e as Error).message}`);
     return 'failed';
   } finally {

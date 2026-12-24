@@ -8,7 +8,9 @@
 | 2 | The watcher survives a broken config or state file | none (bug fix) | [29](https://github.com/adisagar2003/PRWatch/pull/29) | Merged. CI passed. The live site loads. | Break the real app on purpose. This found a crash that the tests missed. |
 | 3 | `prw --help`, and a clear message for typos | none (bug fix) | [30](https://github.com/adisagar2003/PRWatch/pull/30) | Merged. CI passed. | Use the app as a new user: three wrong commands all opened the full-screen app. |
 | 4 | `prw daemon` shows its status in the terminal | none (bug fix) | [31](https://github.com/adisagar2003/PRWatch/pull/31) | Merged. CI passed. | A fake `gh`, a fake agent and a local Git repo can test a full review with no login. |
-| 5 | The watcher waits for a missing agent and does not give up on PRs | none (bug fix) | [32](https://github.com/adisagar2003/PRWatch/pull/32) | Merge when CI passes. | The fake full review found it at once. |
+| 5 | The watcher waits for a missing agent and does not give up on PRs | none (bug fix) | [32](https://github.com/adisagar2003/PRWatch/pull/32) | Merged. CI passed. | The fake full review found it at once. |
+| 6 | Secrets in common formats are removed before PRWatch posts a comment | none (security fix) | [33](https://github.com/adisagar2003/PRWatch/pull/33) | Merged. CI passed. | Put a safety check at the one place that all output goes through. |
+| 7 | A signed-out agent does not use up the attempts of a PR | none (bug fix) | [34](https://github.com/adisagar2003/PRWatch/pull/34) | Merge when CI passes. | Test the real CLI first. `opencode` works with no login, so a check before the review would block valid users. |
 
 ## Review after cycle 5
 
