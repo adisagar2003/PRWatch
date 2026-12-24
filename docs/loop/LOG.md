@@ -20,7 +20,8 @@
 | 14 | Only one watcher runs at a time | none (bug fix) | [41](https://github.com/adisagar2003/PRWatch/pull/41) | Merged. CI passed. | The cycle 12 fix made this bug worse: the second watcher deleted the clone of the first. Before a delete, ask who else uses the folder. |
 | 15 | PRWatch waits when the agent is at its usage limit. Third playbook review | none (bug fix) | [42](https://github.com/adisagar2003/PRWatch/pull/42) | Merged. CI passed. | A small local server lets the real `codex` show its real error, with no login. |
 | 16 | The terminal app shows the true watcher status, and why it waits | none (bug fix) | [43](https://github.com/adisagar2003/PRWatch/pull/43) | Merged. CI passed. | Ask the running program for its status. Do not guess it from an old time. |
-| 17 | A posted comment does not notify people or teams. The full test covers chat | none (security fix) | [44](https://github.com/adisagar2003/PRWatch/pull/44) | Merge when CI passes. | Compare text rules with a real parser on random text. |
+| 17 | A posted comment does not notify people or teams. The full test covers chat | none (security fix) | [44](https://github.com/adisagar2003/PRWatch/pull/44) | Merged. CI passed. | Compare text rules with a real parser on random text. |
+| 18 | A very big PR gets a review. Before, it failed three times and was never reviewed | none (bug fix) | [45](https://github.com/adisagar2003/PRWatch/pull/45) | Merge when CI passes. | List the limits of each outside service, and test each limit. |
 
 ## Review after cycle 15
 

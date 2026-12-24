@@ -209,6 +209,8 @@ prwatch fences the PR title/description inside `<untrusted-pr-content>` tags in 
 
 Before PRWatch posts a comment, it removes secrets in common formats, such as private keys and GitHub, AWS or OpenAI tokens. It cannot find encoded or unusual secrets.
 
+In a very big PR, PRWatch reads the first 20,000 characters of the description, and cuts the end of a comment that is too long for GitHub.
+
 A posted comment does not notify people or teams. PRWatch puts an invisible character after the `@` in a name, but not in code.
 
 prwatch's own settings files (`.prwatch/rubric.md`, `.prwatch/learnings.md`) are read from the default branch, not the PR checkout, so a PR can't edit them to change its review or symlink them to a local secret.
