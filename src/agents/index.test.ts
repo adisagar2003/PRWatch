@@ -144,3 +144,39 @@ it('limits the dedicated security pass and filters unrelated credentials', async
     vi.unstubAllEnvs();
   }
 });
+
+describe('normal reviews and chat', () => {
+  async function run(name: 'claude' | 'codex' | 'opencode', write = false) {
+    // Put a fake CLI on PATH, so this tests the arguments the real registry builds.
+    await writeScript(name, 'echo "ARGS $@"; echo "TOKEN [$GH_TOKEN]"');
+    vi.stubEnv('PATH', tmp + path.delimiter + process.env.PATH);
+    vi.stubEnv('GH_TOKEN', 'test-only-token');
+    try {
+      return await getAgent(name).review({ cwd: tmp, prompt: 'go', timeoutMs: 5000, write });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  }
+
+  it('claude gets the Read tool only and ignores settings from the PR', async () => {
+    const out = await run('claude');
+    for (const arg of ['--setting-sources=user', '--strict-mcp-config', '--permission-mode=dontAsk', '--tools=Read']) {
+      expect(out).toContain(arg);
+    }
+  });
+
+  it('codex always asks for its read-only sandbox', async () => {
+    expect(await run('codex')).toContain('--sandbox read-only');
+  });
+
+  it('no agent sees unrelated credentials', async () => {
+    for (const name of ['claude', 'codex', 'opencode'] as const) {
+      expect(await run(name)).toContain('TOKEN []');
+    }
+  });
+
+  it('conflict jobs keep their write access', async () => {
+    expect(await run('claude', true)).toContain('--permission-mode acceptEdits');
+    expect(await run('codex', true)).toContain('--sandbox workspace-write');
+  });
+});

@@ -10,6 +10,7 @@ import type { ForgeAdapter, PR, PRComment } from '../forge/types.js';
 import type { AgentAdapter } from '../agents/index.js';
 import { MARKER } from '../forge/github.js';
 import { buildChatPrompt } from '../prompt.js';
+import { writeDiffFiles } from './diff-files.js';
 import { PRWATCH_URL } from './job.js';
 
 /** Marks chat replies. Deliberately not MARKER, so a reply never counts as "already reviewed". */
@@ -64,9 +65,11 @@ export async function runChatJob(
   try {
     log(`answering @${comment.author} on ${repo}#${pr.number} with ${agent.name}`);
     await fs.mkdir(cacheRoot, { recursive: true });
-    await forge.clone(repo, pr.number, dir);
+    const head = await forge.clone(repo, pr.number, dir);
+    // The question may not need the diff, so a missing one is not fatal here.
+    const diffNote = await writeDiffFiles({ forge, repo, pr, dir, head }).catch(() => '');
     const answer = (await agent.review({
-      cwd: dir, prompt: buildChatPrompt(repo, pr, comment.body), timeoutMs,
+      cwd: dir, prompt: buildChatPrompt(repo, pr, comment.body) + diffNote, timeoutMs,
     })).trim();
     if (answer === '') throw new Error('agent gave an empty answer');
     const footer = `\n\n---\n👁️🌀 *By [PRWatch](${PRWATCH_URL}) · answered with \`${agent.name}\`*`;

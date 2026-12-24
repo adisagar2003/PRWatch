@@ -24,6 +24,11 @@ export interface AgentAdapter {
 
 const AUTH_TIMEOUT_MS = 10_000;
 
+/** A PR can carry its own agent settings and hooks. Load only the user's, and allow only Read. */
+const CLAUDE_READ_ONLY = ['-p', '--setting-sources=user', '--strict-mcp-config', '--permission-mode=dontAsk',
+  '--tools=Read', '--allowedTools=Read', '--'];
+const CODEX_READ_ONLY = ['exec', '--sandbox', 'read-only'];
+
 export function makeAgent(
   name: AgentName,
   bin: string,
@@ -56,12 +61,11 @@ export function makeAgent(
       if (security) {
         if (write || name === 'opencode') throw new Error('security review requires read-only tools');
         const args = name === 'claude'
-          ? ['-p', '--setting-sources=user', '--strict-mcp-config', '--permission-mode=dontAsk',
-            '--tools=Read', '--allowedTools=Read', '--', prompt]
-          : ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', prompt];
+          ? [...CLAUDE_READ_ONLY, prompt]
+          : [...CODEX_READ_ONLY, '--skip-git-repo-check', prompt];
         return runCommand(bin, args, { cwd, timeoutMs, restricted: true });
       }
-      return runCommand(bin, buildArgs(prompt, write), { cwd, timeoutMs });
+      return runCommand(bin, buildArgs(prompt, write), { cwd, timeoutMs, restricted: !write });
     },
   };
 }
@@ -69,10 +73,10 @@ export function makeAgent(
 export const agents: AgentAdapter[] = [
   // claude has no auth-status subcommand — installed is all we can honestly report.
   makeAgent('claude', 'claude', (p, w) =>
-    w ? ['-p', '--permission-mode', 'acceptEdits', p] : ['-p', p]),
-  // `codex exec` sandboxes the workspace read-only unless told otherwise.
+    w ? ['-p', '--permission-mode', 'acceptEdits', p] : [...CLAUDE_READ_ONLY, p]),
+  // Always name the sandbox: the user's own codex config can change the default.
   makeAgent('codex', 'codex', (p, w) =>
-    w ? ['exec', '--sandbox', 'workspace-write', p] : ['exec', p], {
+    w ? ['exec', '--sandbox', 'workspace-write', p] : [...CODEX_READ_ONLY, p], {
     args: ['login', 'status'],
     login: 'codex login',
   }),

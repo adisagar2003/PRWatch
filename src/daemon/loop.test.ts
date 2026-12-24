@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { defaultGit } from './git.js';
 import { tick } from './loop.js';
 import { ensureRepoState, MAX_ATTEMPTS, type State } from '../state.js';
 import { DEFAULT_CONFIG, type Config } from '../config.js';
@@ -309,7 +310,19 @@ describe('security in the review job', () => {
   it('keeps the existing review path unchanged when off', async () => {
     const { forge, deps } = setup();
     deps.config.security = 'off';
+    // A real clone has the default branch, so the diff comes from git and not the API.
+    forge.clone = async (_r, _n, dir) => {
+      await fs.mkdir(dir, { recursive: true });
+      const git = (...args: string[]) => defaultGit(
+        ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], dir);
+      await git('init', '-q', '-b', 'main');
+      await git('commit', '-q', '--allow-empty', '-m', 'base');
+      await git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+      await git('symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+      return 'sha1';
+    };
     await tick(deps);
+    expect(forge.postComment).toHaveBeenCalledTimes(1);
     expect(forge.getDiff).not.toHaveBeenCalled();
     expect(deps.state.history?.[0].security).toBeUndefined();
   });

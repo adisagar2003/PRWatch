@@ -188,7 +188,7 @@
       </dl>
       <p>SecurityWatch checks the full diff on re-review. Missing checks can leave coverage incomplete. Results apply to the recorded revisions and are advisory. The dashboard cannot approve or merge a PR.</p>
       <p>If your dashboard is read-only, run <code>prw dashboard --security builtin</code> from a writable terminal using the same PRWatch home. Version 1.1.1 or later accepts <code>off</code>, <code>builtin</code>, or <code>full</code>.</p>
-      <p>PR titles, descriptions, and checked-out files can contain instructions that steer your agent. PRWatch does not sandbox regular reviews, chat, or conflict resolution. Limit tool permissions and avoid automatic shell approval. Your provider’s data handling and usage limits still apply.</p>
+      <p>PR titles, descriptions, and checked-out files can contain instructions that steer your agent. Reviews and chat run Claude and Codex read-only. OpenCode and automatic conflict resolution do not have this limit. This is not an OS sandbox. Your provider’s data handling and usage limits still apply.</p>
     </details>
     <details id="service">
       <summary>Run at login</summary>

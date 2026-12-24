@@ -113,4 +113,18 @@ describe('runChatJob', () => {
     expect(await runChatJob(deps(f, agent(async () => '  ')), 'a/b', pr, c())).toBe('failed');
     expect(f.postComment).not.toHaveBeenCalled();
   });
+
+  it('gives the agent the diff as a file, so it needs no shell', async () => {
+    const f = { ...forge(), getDiff: async () => 'THE DIFF' };
+    let prompt = '';
+    let diff = '';
+    const a = agent(async (o) => {
+      prompt = o.prompt;
+      diff = await fs.readFile(path.join(o.cwd, '.git/prwatch/full.diff'), 'utf8');
+      return 'ok answer';
+    });
+    expect(await runChatJob(deps(f, a), 'a/b', pr, c())).toBe('replied');
+    expect(diff).toBe('THE DIFF');
+    expect(prompt).toContain('.git/prwatch/full.diff');
+  });
 });

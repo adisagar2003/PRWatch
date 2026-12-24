@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { runReviewJob } from './job.js';
+import { defaultGit } from './git.js';
 import { learningsPath } from '../paths.js';
 import { MARKER, headMarker } from '../forge/github.js';
 import type { ForgeAdapter, PR } from '../forge/types.js';
@@ -289,5 +290,70 @@ describe('runReviewJob', () => {
     await runReviewJob(deps(forge, agent), 'a/b', pr);
     expect(seenPrompt).not.toContain('REPO SPECIFIC RUBRIC');
     spy.mockRestore();
+  });
+});
+
+describe('runReviewJob: diff files for read-only agents', () => {
+  const capture = async (forge: ForgeAdapter, since?: string) => {
+    const seen = { prompt: '', full: '', since: '' };
+    const agent = fakeAgent(async () => LONG_REVIEW);
+    agent.review = async (o) => {
+      seen.prompt = o.prompt;
+      const read = (f: string) => fs.readFile(path.join(o.cwd, '.git/prwatch', f), 'utf8').catch(() => '');
+      seen.full = await read('full.diff');
+      seen.since = await read('since.diff');
+      return LONG_REVIEW;
+    };
+    return { result: await runReviewJob(deps(forge, agent), 'a/b', pr, since), seen };
+  };
+
+  it('writes the full diff and names it in the prompt', async () => {
+    const { result, seen } = await capture(fakeForge());
+    expect(result).toBe('posted');
+    expect(seen.full).toBe(DIFF);
+    expect(seen.prompt).toContain('.git/prwatch/full.diff');
+    expect(seen.prompt).not.toContain('since.diff');
+  });
+
+  it('reads both diffs from the clone, with no API call', async () => {
+    let old = '';
+    const getDiff = vi.fn(async () => DIFF);
+    const clone = async (_r: string, _p: number, dir: string) => {
+      await fs.mkdir(dir, { recursive: true });
+      const git = (...args: string[]) => defaultGit(
+        ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], dir);
+      const commit = async (text: string) => {
+        await fs.writeFile(path.join(dir, 'a.txt'), text);
+        await git('add', '.');
+        await git('commit', '-qm', text.trim());
+        return (await git('rev-parse', 'HEAD')).trim();
+      };
+      await git('init', '-q', '-b', 'main');
+      await commit('zero\n');
+      await git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+      await git('symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+      old = await commit('zero\none\n');
+      return commit('zero\none\ntwo\n');
+    };
+    // The old SHA is only known after the clone, so hand over a branch name for it.
+    const wrapped = async (r: string, p: number, dir: string) => {
+      const head = await clone(r, p, dir);
+      await defaultGit(['branch', 'old', old], dir);
+      return head;
+    };
+    const { result, seen } = await capture(fakeForge({ getDiff, clone: wrapped }), 'old');
+    expect(result).toBe('posted');
+    expect(seen.full).toContain('+one\n+two');
+    expect(seen.since).toContain('+two');
+    expect(seen.since).not.toContain('+one');
+    expect(seen.prompt).toContain('.git/prwatch/since.diff');
+    expect(getDiff).not.toHaveBeenCalled();
+  });
+
+  it('fails instead of posting a review made without a diff', async () => {
+    const forge = fakeForge({ getDiff: async () => { throw new Error('too large'); } });
+    const { result } = await capture(forge);
+    expect(result).toBe('failed');
+    expect(forge.postComment).not.toHaveBeenCalled();
   });
 });
