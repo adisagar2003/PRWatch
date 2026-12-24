@@ -168,6 +168,45 @@ async function answerMentions(
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+interface PollResult {
+  waitMs: number;
+  /** Why this poll could not run. */
+  problem?: string;
+}
+
+/** One poll. Never throws: a typo in config.json must not stop the watcher. */
+export async function poll(
+  log: (msg: string) => void, last: PollResult = { waitMs: 60_000 },
+): Promise<PollResult> {
+  let { waitMs } = last;
+  try {
+    const config = await loadConfig();
+    waitMs = config.pollIntervalMinutes * 60_000;
+    const state = await loadState();
+    await tick({
+      forge: new GitHubForge(),
+      agent: getAgent(config.agent),
+      config,
+      state,
+      saveState: persistState,
+      cacheRoot: cacheDir(),
+      log,
+      now: () => new Date(),
+      notify,
+    });
+    if (last.problem) log('polling again');
+    return { waitMs };
+  } catch (e) {
+    const problem = (e as Error).message;
+    // Report a problem once, not on every poll until it is fixed.
+    if (problem !== last.problem) {
+      log(`poll failed, will retry: ${problem}`);
+      console.error(`prwatch: ${problem}\nStill running. Fix the problem and prwatch will continue.`);
+    }
+    return { waitMs, problem };
+  }
+}
+
 export async function startDaemon(): Promise<never> {
   await ensureDirs();
   await ensureHomeRubric();
@@ -188,21 +227,10 @@ export async function startDaemon(): Promise<never> {
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 
   log('daemon started');
+  let last: PollResult | undefined;
   // eslint-disable-next-line no-constant-condition
   while (true) {
-    const config = await loadConfig();
-    const state = await loadState();
-    await tick({
-      forge: new GitHubForge(),
-      agent: getAgent(config.agent),
-      config,
-      state,
-      saveState: persistState,
-      cacheRoot: cacheDir(),
-      log,
-      now: () => new Date(),
-      notify,
-    });
-    await sleep(config.pollIntervalMinutes * 60_000);
+    last = await poll(log, last);
+    await sleep(last.waitMs);
   }
 }

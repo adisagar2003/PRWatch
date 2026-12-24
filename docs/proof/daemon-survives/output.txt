@@ -1,0 +1,24 @@
+# Replay with a fake gh (nothing reached GitHub)
+
+== before
+-- saved a typo in config.json
+daemon: STOPPED
+-- fixed the typo
+daemon: STOPPED
+last poll:   "lastTickAt": "2026-12-24T17:47:23.059Z",
+now: 2026-12-24T17:47:34Z
+
+== after
+-- saved a typo in config.json
+daemon: still running
+-- fixed the typo
+daemon: still running
+last poll:   "lastTickAt": "2026-12-24T17:48:02.157Z",
+now: 2026-12-24T17:48:04Z
+-- output
+prwatch: invalid config at ~/.prwatch/config.json: Unexpected token 'o', "{"repos": [oops
+" is not valid JSON
+Still running. Fix the problem and prwatch will continue.
+
+== unit tests, cloud container
+305 passed, 1 failed: kills the whole process tree on timeout (container limit, also fails on main there)
