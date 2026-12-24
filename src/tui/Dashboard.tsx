@@ -4,42 +4,46 @@ import { BBox, Segs, Spinner, cell, dot, fitSegs, theme, type Seg } from './btop
 import { DAY_MS, ago, duration, inWindow, recentReviews, tally } from './data.js';
 import { loadState, type ReviewRecord, type State } from '../state.js';
 import { tailLog, parseLog, type LogEntry } from '../daemon/log.js';
-import { checkGhAuth } from '../forge/github.js';
+import { ghProblem } from '../forge/github.js';
 import { getAgent, type AgentAuth } from '../agents/index.js';
 import type { Config } from '../config.js';
 
 const REFRESH_MS = 2000;
+/** How often to check again while gh or the agent needs a fix. */
+const RECHECK_MS = 3000;
 
 export interface DaemonData {
   state: State | null;
   entries: LogEntry[];
   error: string | null;
-  ghOk: boolean | null;
+  /** What to fix in gh; undefined = ready, null = still checking. */
+  gh: string | undefined | null;
   agentAuth: AgentAuth | null;
 }
 
-/** Live state + log, polled every 2s; auth and scanner probes run once. */
+/** Live state + log, polled every 2s; auth probes run until they pass. */
 export function useDaemonData(agent: Config['agent']): DaemonData {
   const [state, setState] = useState<State | null>(null);
   const [entries, setEntries] = useState<LogEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [ghOk, setGhOk] = useState<boolean | null>(null);
+  const [gh, setGh] = useState<string | undefined | null>(null);
   const [agentAuth, setAgentAuth] = useState<AgentAuth | null>(null);
 
   useEffect(() => {
-    checkGhAuth().then(setGhOk).catch(() => setGhOk(false));
+    return untilReady(async () => {
+      const problem = await ghProblem();
+      return { ready: problem === undefined, show: () => setGh(problem) };
+    });
   }, []);
 
   useEffect(() => {
-    let alive = true;
     setAgentAuth(null);
-    getAgent(agent)
-      .checkAuth()
-      .then((a) => alive && setAgentAuth(a))
-      .catch(() => alive && setAgentAuth('unknown'));
-    return () => {
-      alive = false;
-    };
+    return untilReady(async () => {
+      let auth = await getAgent(agent).checkAuth().catch((): AgentAuth => 'unknown');
+      // opencode has a free model, so it works with no login.
+      if (agent === 'opencode' && auth === 'not-authed') auth = 'unknown';
+      return { ready: auth === 'ok' || auth === 'unknown', show: () => setAgentAuth(auth) };
+    });
   }, [agent]);
 
   useEffect(() => {
@@ -64,7 +68,24 @@ export function useDaemonData(agent: Config['agent']): DaemonData {
     };
   }, []);
 
-  return { state, entries, error, ghOk, agentAuth };
+  return { state, entries, error, gh, agentAuth };
+}
+
+/** Check now, and again until it is ready, so a fix in another terminal shows here. */
+function untilReady(check: () => Promise<{ ready: boolean; show: () => void }>): () => void {
+  let alive = true;
+  let timer: NodeJS.Timeout | undefined;
+  const run = async () => {
+    const { ready, show } = await check();
+    if (!alive) return;
+    show();
+    if (!ready) timer = setTimeout(run, RECHECK_MS);
+  };
+  void run();
+  return () => {
+    alive = false;
+    clearTimeout(timer);
+  };
 }
 
 export const reviewsOf = (data: DaemonData): ReviewRecord[] => recentReviews(data.state?.history ?? []);
@@ -98,10 +119,10 @@ export function Dashboard({
 }
 
 /** The one thing to fix first, if anything is broken. */
-function problem(config: Config, data: DaemonData): string | undefined {
-  if (data.ghOk === false) return 'gh is not logged in → gh auth login';
+export function problem(config: Config, data: DaemonData): string | undefined {
+  if (data.gh) return data.gh;
   const a = data.agentAuth;
-  if (a === 'missing') return `${config.agent} is not installed`;
+  if (a === 'missing') return `${config.agent} is not installed → press a to choose another`;
   if (a === 'not-authed') return `${config.agent} is not logged in → ${getAgent(config.agent).loginHint ?? `log in to ${config.agent}`}`;
   return undefined;
 }
@@ -120,7 +141,7 @@ function StatusBox({ config, data, width, height, now }: {
     dot(lastTick === null ? false : running),
     { text: lastTick === null ? ' daemon not started' : running ? ' daemon up' : ` daemon stopped ${ago(lastTick, now)} ago`, color: theme.text },
     sep,
-    dot(data.ghOk),
+    dot(data.gh === null ? null : data.gh === undefined),
     { text: ' gh', color: theme.text },
     sep,
     dot(a === null || a === 'unknown' ? null : a === 'ok'),

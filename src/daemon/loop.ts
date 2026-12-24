@@ -7,7 +7,7 @@ import {
   backfillReviewedHeads, markOwnPush, recordHistory, type State,
 } from '../state.js';
 import { ensureHomeRubric } from '../rubric.js';
-import { GitHubForge, checkGhAuth } from '../forge/github.js';
+import { GitHubForge, ghProblem } from '../forge/github.js';
 import { getAgent, type AgentAdapter } from '../agents/index.js';
 import type { ForgeAdapter, PR } from '../forge/types.js';
 import { prsNeedingReview, prsNeedingConflictCheck } from './filter.js';
@@ -233,9 +233,10 @@ export async function startDaemon(): Promise<never> {
   await ensureHomeRubric();
   const file = createLogger();
 
-  if (!(await checkGhAuth())) {
-    file('gh is not authenticated — run `gh auth login`');
-    console.error('prwatch: gh is not authenticated. Run `gh auth login` first.');
+  const problem = await ghProblem();
+  if (problem) {
+    file(problem);
+    console.error(`prwatch: ${problem}`);
     process.exit(1);
   }
 

@@ -19,12 +19,15 @@ export const defaultExec: Exec = async (cmd, args, opts) => ({
   stdout: await runCommand(cmd, args, { cwd: opts?.cwd, timeoutMs: 120_000 }),
 });
 
-export async function checkGhAuth(exec: Exec = defaultExec): Promise<boolean> {
+/** What the user must fix before gh works; undefined = ready. */
+export async function ghProblem(exec: Exec = defaultExec): Promise<string | undefined> {
   try {
     await exec('gh', ['auth', 'status']);
-    return true;
-  } catch {
-    return false;
+    return undefined;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ENOENT'
+      ? 'gh is not installed → https://cli.github.com'
+      : 'gh is not logged in → gh auth login';
   }
 }
 
