@@ -1,0 +1,20 @@
+Real daemon in a real terminal. gh and claude are fakes, and Git uses a local repo. Nothing reached GitHub.
+Before this change, all three cases printed nothing (except the error for a broken config).
+
+== One repo, one new PR
+17:53  daemon started
+Watching 1 repo with claude. Checks every 3 min. Press Ctrl+C to stop.
+17:53  reviewing sample/atlas#42 "Make retries configurable" with claude
+17:53  posted review for sample/atlas#42
+17:53  daemon stopping (SIGINT)
+
+== New user, no repos
+17:53  daemon started
+No repos yet. Run prw in another terminal and press r to add one.
+17:53  daemon stopping (SIGINT)
+
+== Typo in config.json
+17:53  daemon started
+17:53  poll failed, will retry: invalid config at ~/.prwatch/config.json: Unexpected token 'o', "{"repos": [oops" is not valid JSON
+Still running. Fix the problem and prwatch will continue.
+17:53  daemon stopping (SIGINT)

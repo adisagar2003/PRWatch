@@ -1,0 +1,25 @@
+Real daemon with a fake gh and a local Git repo. The agent is missing at first and is installed after about 9 seconds.
+The poll interval is 1.2 seconds, to make the test short. Nothing reached GitHub.
+
+== before
+17:57  daemon started
+Watching 1 repo with claude. Checks every 0.02 min. Press Ctrl+C to stop.
+17:57  reviewing sample/atlas#42 "Make retries configurable" with claude
+17:57  FAILED sample/atlas#42: spawn claude ENOENT
+17:57  reviewing sample/atlas#42 "Make retries configurable" with claude
+17:57  FAILED sample/atlas#42: spawn claude ENOENT
+17:57  reviewing sample/atlas#42 "Make retries configurable" with claude
+17:57  FAILED sample/atlas#42: spawn claude ENOENT
+17:57  daemon stopping (SIGINT)
+reviewed: [] given up: [ 42 ]
+
+== after
+17:57  daemon started
+Watching 1 repo with claude. Checks every 0.02 min. Press Ctrl+C to stop.
+17:57  poll failed, will retry: claude is not installed, or not on your PATH
+Still running. Fix the problem and prwatch will continue.
+17:58  reviewing sample/atlas#42 "Make retries configurable" with claude
+17:58  posted review for sample/atlas#42
+17:58  polling again
+17:58  daemon stopping (SIGINT)
+reviewed: [ 42 ] given up: []

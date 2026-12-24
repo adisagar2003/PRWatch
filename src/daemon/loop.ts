@@ -15,6 +15,7 @@ import { runReviewJob } from './job.js';
 import { runConflictJob } from './conflict.js';
 import { selectChatRequests, runChatJob } from './chat.js';
 import { createLogger } from './log.js';
+import { startMessage, withTerminal } from './terminal.js';
 import { killActiveProcessGroups } from '../run-command.js';
 import { notify } from '../notify.js';
 
@@ -168,17 +169,64 @@ async function answerMentions(
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+interface PollResult {
+  waitMs: number;
+  /** Why this poll could not run. */
+  problem?: string;
+}
+
+/** One poll. Never throws: a typo in config.json must not stop the watcher. */
+export async function poll(
+  log: (msg: string) => void, last: PollResult = { waitMs: 60_000 },
+): Promise<PollResult> {
+  let { waitMs } = last;
+  try {
+    const config = await loadConfig();
+    waitMs = config.pollIntervalMinutes * 60_000;
+    const agent = getAgent(config.agent);
+    // Without this, every open PR fails three times and is never reviewed again.
+    if (config.repos.length > 0 && !(await agent.isInstalled())) {
+      throw new Error(`${agent.name} is not installed, or not on your PATH`);
+    }
+    const state = await loadState();
+    await tick({
+      forge: new GitHubForge(),
+      agent,
+      config,
+      state,
+      saveState: persistState,
+      cacheRoot: cacheDir(),
+      log,
+      now: () => new Date(),
+      notify,
+    });
+    if (last.problem) log('polling again');
+    return { waitMs };
+  } catch (e) {
+    const problem = (e as Error).message;
+    // Report a problem once, not on every poll until it is fixed.
+    if (problem !== last.problem) {
+      log(`poll failed, will retry: ${problem}`);
+      // A terminal already shows the log line above. A service needs the reason in its error output.
+      const reason = process.stdout.isTTY ? '' : `prwatch: ${problem}\n`;
+      console.error(`${reason}Still running. Fix the problem and prwatch will continue.`);
+    }
+    return { waitMs, problem };
+  }
+}
+
 export async function startDaemon(): Promise<never> {
   await ensureDirs();
   await ensureHomeRubric();
-  const log = createLogger();
+  const file = createLogger();
 
   if (!(await checkGhAuth())) {
-    log('gh is not authenticated — run `gh auth login`');
+    file('gh is not authenticated — run `gh auth login`');
     console.error('prwatch: gh is not authenticated. Run `gh auth login` first.');
     process.exit(1);
   }
 
+  const log = withTerminal(file);
   const shutdown = (signal: 'SIGINT' | 'SIGTERM') => {
     log(`daemon stopping (${signal})`);
     killActiveProcessGroups();
@@ -188,21 +236,12 @@ export async function startDaemon(): Promise<never> {
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 
   log('daemon started');
+  // A broken config is reported by the first poll.
+  await loadConfig().then((c) => console.log(startMessage(c)), () => {});
+  let last: PollResult | undefined;
   // eslint-disable-next-line no-constant-condition
   while (true) {
-    const config = await loadConfig();
-    const state = await loadState();
-    await tick({
-      forge: new GitHubForge(),
-      agent: getAgent(config.agent),
-      config,
-      state,
-      saveState: persistState,
-      cacheRoot: cacheDir(),
-      log,
-      now: () => new Date(),
-      notify,
-    });
-    await sleep(config.pollIntervalMinutes * 60_000);
+    last = await poll(log, last);
+    await sleep(last.waitMs);
   }
 }

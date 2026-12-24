@@ -1,13 +1,17 @@
 #!/usr/bin/env node
+import { HELP, unknownCommand, wantsHelp } from './cli.js';
 import { startDaemon } from './daemon/loop.js';
 
-const [, , cmd, sub] = process.argv;
+const args = process.argv.slice(2);
+const [cmd, sub] = args;
 
-if (cmd === 'dashboard') {
+if (wantsHelp(args)) {
+  process.stdout.write(HELP);
+} else if (cmd === 'dashboard') {
   const { dashboard } = await import('./dashboard/server.js');
   const { prepareDashboard } = await import('./dashboard/options.js');
   try {
-    const { open, security } = await prepareDashboard(process.argv.slice(3));
+    const { open, security } = await prepareDashboard(args.slice(1));
     if (security) console.log('SecurityWatch saved for future reviews · ' + security);
     await dashboard(open);
   } catch (err) {
@@ -22,6 +26,9 @@ if (cmd === 'dashboard') {
 } else if (cmd === 'service' && sub === 'install') {
   const { installService } = await import('./service.js');
   console.log(`service installed: ${await installService()}`);
+} else if (cmd !== undefined) {
+  process.stderr.write(unknownCommand(args));
+  process.exitCode = 1;
 } else {
   const { runTui } = await import('./tui/run.js');
   await runTui();

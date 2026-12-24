@@ -18,3 +18,29 @@ Unit tests, run in the cloud container:
 
 The 1 failure is "kills the whole process tree on timeout". It also fails on main in this container,
 because PID 1 there takes about 1 second to clear dead processes. It passes in GitHub Actions.
+
+Full review with a fake gh, a fake claude and a local Git repo. The fake claude records what it receives.
+
+== before
+17:59  posted review for sample/atlas#42
+sees GH_TOKEN: test-only
+full.diff:
+grep: .git/prwatch/full.diff: No such file or directory
+(no file)
+
+== after
+17:59  posted review for sample/atlas#42
+option: --setting-sources=user
+option: --strict-mcp-config
+option: --permission-mode=dontAsk
+option: --tools=Read
+option: --allowedTools=Read
+option: --
+sees GH_TOKEN: no
+full.diff:
+--- a/retry.js
++++ b/retry.js
+-const limit = 3;
++const limit = opts.limit || 3;
+
+After the merge with main: 327 passed, 1 failed (the same container failure).
