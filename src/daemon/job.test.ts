@@ -46,6 +46,7 @@ function fakeForge(over: Partial<ForgeAdapter> = {}, clonedHead = 'sha1'): Forge
     isConflicting: async () => false,
     clone: async (_repo, _pr, dir) => { await fs.mkdir(dir, { recursive: true }); return clonedHead; },
     hasMarkerComment: async () => false,
+    earlierReviews: async () => [],
     postComment: vi.fn(async () => {}),
     ...over,
   };

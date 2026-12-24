@@ -60,6 +60,7 @@ function forge(over: Partial<ForgeAdapter> = {}): ForgeAdapter {
       return (await git(['rev-parse', 'HEAD'], dir)).trim();
     },
     hasMarkerComment: async () => false,
+    earlierReviews: async () => [],
     postComment: async () => {},
     ...over,
   };

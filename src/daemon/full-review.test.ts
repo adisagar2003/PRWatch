@@ -173,6 +173,28 @@ it('posts a long review in another language with no broken characters', async ()
   expect(posted).toContain(text.trim());
 }, 60_000);
 
+it('gives the agent its earlier reviews, so it can check the fixes', async () => {
+  // The agent writes down its whole prompt.
+  const prompts = path.join(dir, 'prompts.txt');
+  const answer = (text: string) => script('claude', `require('node:fs').writeFileSync(${JSON.stringify(prompts)}, process.argv.at(-1)); console.log(${JSON.stringify(text)});`);
+  await answer(REVIEW);
+  await pollOnce();
+  expect(await fs.readFile(prompts, 'utf8')).not.toContain('earlier');
+
+  await push('export const limit = (n) => n ?? 3;\n');
+  await answer('Second review: the limit of zero is fixed. The name is not clear.');
+  await pollOnce();
+  expect(await fs.readFile(prompts, 'utf8')).toContain(REVIEW);
+
+  await push('export const retryLimit = (n) => n ?? 3;\n');
+  await pollOnce();
+  const last = await fs.readFile(prompts, 'utf8');
+  expect(last.indexOf('Second review')).toBeGreaterThan(0);
+  expect(last.indexOf(REVIEW)).toBeGreaterThan(last.indexOf('Second review')); // Newest first.
+  expect(last).not.toContain('prwatch head=');
+  expect(await comments()).toHaveLength(3);
+}, 60_000);
+
 it('keeps code, reviews and logs private from other users of the computer', async () => {
   // An old version made these with open permissions.
   const home = path.join(dir, 'home');

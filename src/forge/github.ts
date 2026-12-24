@@ -196,6 +196,19 @@ export class GitHubForge implements ForgeAdapter {
   }
 
   async hasMarkerComment(repo: string, pr: number, marker = MARKER): Promise<boolean> {
+    return (await this.ownComments(repo, pr)).some((body) => body.includes(marker));
+  }
+
+  async earlierReviews(repo: string, pr: number): Promise<string[]> {
+    return (await this.ownComments(repo, pr))
+      .filter((body) => body.includes(MARKER))
+      // Without the markers and the last line, which names PRWatch.
+      .map((body) => body.replace(/<!-- prwatch[^>]*-->\n?/g, '').replace(/\n+---\n[^\n]*By \[PRWatch\][^\n]*\s*$/, '').trim())
+      .reverse();
+  }
+
+  /** Only our own comments count: anyone can post a marker to suppress a review. Oldest first. */
+  private async ownComments(repo: string, pr: number): Promise<string[]> {
     const me = await this.viewer();
     // --paginate prints one JSON array per page, which don't join into valid JSON,
     // so --jq emits one comment object per line instead.
@@ -204,10 +217,9 @@ export class GitHubForge implements ForgeAdapter {
       `repos/${repo}/issues/${pr}/comments?per_page=100`,
       '--jq', '.[] | {login: .user.login, body} | @json',
     ]);
-    // Only our own comments count: anyone can post a marker to suppress a review.
-    return stdout.split('\n').filter((l) => l.trim() !== '').some((line) => {
+    return stdout.split('\n').filter((l) => l.trim() !== '').flatMap((line) => {
       const c = JSON.parse(line) as { login?: string; body?: string };
-      return c.login === me && typeof c.body === 'string' && c.body.includes(marker);
+      return c.login === me && typeof c.body === 'string' ? [c.body] : [];
     });
   }
 
