@@ -62,7 +62,10 @@ async function run() {
   process.env.PRWATCH_HOME = home;
   const { serve } = await import('../dist/dashboard/server.js');
   const { loadConfig, saveConfig } = await import('../dist/config.js');
+  // GitHub fails first. Retry must then load the real page at once.
+  let broken = true;
   const { server, url } = await serve(async () => ({
+    ...(broken ? { failed: repos, problem: 'gh is not logged in → gh auth login' } : {}),
     at: since(0),
     repos,
     merged,
@@ -87,6 +90,10 @@ async function run() {
     const errors = [];
     page.on('pageerror', (err) => errors.push(err.message));
     await page.goto(url);
+    await page.getByText('First, fix this: gh is not logged in').waitFor({ timeout: 10000 });
+    assert.equal(await page.locator('.stat').count(), 0);
+    broken = false;
+    await page.locator('.unavailable').getByRole('button', { name: 'Retry' }).click();
     await page.locator('.tile').first().waitFor({ timeout: 10000 });
     assert.equal(await page.locator('.tile').count(), 8);
     assert.equal(await page.locator('.graph').count(), 2);

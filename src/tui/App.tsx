@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Box, Text, useApp, useInput } from 'ink';
 import { Menu } from './Menu.js';
-import { Banner } from './Banner.js';
+import { Banner, bannerLayout, linesOf } from './Banner.js';
 import { RepoPicker } from './RepoPicker.js';
-import { Dashboard, useDaemonData, reviewsOf } from './Dashboard.js';
-import { BBox, Keys, theme, useNow, useTerminalSize } from './btop.js';
+import { Dashboard, problem, useDaemonData, reviewsOf } from './Dashboard.js';
+import { BBox, Keys, keyLines, theme, useNow, useTerminalSize } from './btop.js';
 import { prUrl } from './data.js';
 import { openUrl } from './open.js';
 import { updateConfig, type Config, type AgentName } from '../config.js';
+import { installService, serviceInstalled, uninstallService } from '../service.js';
 import { detectInstalledAgents } from '../agents/index.js';
 
 type Screen = 'dashboard' | 'repos' | 'repos-add' | 'agent' | 'service';
@@ -30,9 +31,22 @@ export function App({
   const now = useNow(1000);
   const data = useDaemonData(config.agent);
   const width = Math.max(40, cols);
-  const bodyHeight = Math.max(8, rows - 2);
   const list = reviewsOf(data);
+  const fix = problem(config, data);
   const empty = config.repos.length === 0 && list.length === 0;
+
+  const keys: Array<[string, string]> =
+    screen !== 'dashboard' ? [['↑↓', 'move'], ['⏎', 'select'], ['esc', 'back']]
+      : empty ? [['r', 'add a repo'], ['a', 'agent'], ['q', 'quit']]
+        : [['↑↓', 'move'], ['⏎', 'open PR'], ['l', showLog ? 'reviews' : 'log'], ['r', 'repos'], ['a', 'agent'], ['s', 'security'], ['c', 'auto-fix'], ['i', 'service'], ['q', 'quit']];
+  const hints = keyLines(keys, width);
+  const bodyHeight = Math.max(8, rows - 1 - hints.length);
+  const bannerHeight = bodyHeight - 3 - linesOf(fix ? `First, fix this: ${fix}` : 'x'.repeat(64), width - 4);
+  // Not justifyContent="center": with an odd number of free lines, Ink puts one text line on another.
+  const welcomeTop = Math.max(0, Math.floor((bannerHeight - bannerLayout(width - 4, bannerHeight).lines) / 2));
+  const about = `${config.repos.length} repo${config.repos.length === 1 ? '' : 's'} · ${config.agent} · ${config.profile} `;
+  // In a narrow terminal, a message is more useful than the summary.
+  const showAbout = message === '' || 13 + message.length + about.length <= width;
 
   const update = (
     patch: Partial<Config> | ((latest: Config) => Partial<Config>),
@@ -78,11 +92,6 @@ export function App({
     else if (input === 'q') exit();
   });
 
-  const keys: Array<[string, string]> =
-    screen !== 'dashboard' ? [['↑↓', 'move'], ['⏎', 'select'], ['esc', 'back']]
-      : empty ? [['r', 'add a repo'], ['a', 'agent'], ['q', 'quit']]
-        : [['↑↓', 'move'], ['⏎', 'open PR'], ['l', showLog ? 'reviews' : 'log'], ['r', 'repos'], ['a', 'agent'], ['s', 'security'], ['c', 'auto-fix'], ['i', 'service'], ['q', 'quit']];
-
   return (
     <Box flexDirection="column" width={width} height={rows}>
       <Box width={width} justifyContent="space-between">
@@ -90,20 +99,19 @@ export function App({
           <Text color={theme.accent} bold> ◉ prwatch</Text>
           {message !== '' && <Text color={theme.warn}>   {message}</Text>}
         </Text>
-        <Text color={theme.dim}>
-          {config.repos.length} repo{config.repos.length === 1 ? '' : 's'} · {config.agent} · {config.profile}{' '}
-        </Text>
+        {showAbout && <Text color={theme.dim}>{about}</Text>}
       </Box>
 
       {screen === 'dashboard' && (empty ? (
         <BBox title="welcome" width={width} height={bodyHeight}>
-          <Box flexDirection="column" alignItems="center" justifyContent="center" height={bodyHeight - 2}>
-            <Banner width={width - 6} />
-            <Text> </Text>
-            <Text color={theme.text}>
-              nothing watched yet · press <Text color={theme.key} bold>r</Text> to add a repo, then run{' '}
-              <Text color={theme.title} bold>prw daemon</Text>
-            </Text>
+          <Box flexDirection="column" alignItems="center" marginTop={welcomeTop}>
+            <Banner width={width - 4} height={bannerHeight} />
+            <Box marginTop={1} flexShrink={0}>
+              {fix ? <Text color={theme.warn}>First, fix this: {fix}</Text> : <Text color={theme.text}>
+                nothing watched yet · press <Text color={theme.key} bold>r</Text> to add a repo, then run{' '}
+                <Text color={theme.title} bold>prw daemon</Text>
+              </Text>}
+            </Box>
           </Box>
         </BBox>
       ) : (
@@ -113,11 +121,15 @@ export function App({
       {screen === 'repos' && (
         <BBox title="repos" width={width} height={bodyHeight}>
           <Text color={theme.dim}>⏎ on a repo stops watching it</Text>
+          {/* The key puts the cursor back on "add a repo" after each change, so enter does not remove the next repo. */}
           <Menu
-            items={[...config.repos.map((r) => `remove ${r}`), 'add a repo']}
-            onSelect={(item) => {
-              if (item === 'add a repo') setScreen('repos-add');
-              else update({ repos: config.repos.filter((r) => r !== item.replace('remove ', '')) });
+            key={config.repos.join()}
+            rows={bodyHeight - 3}
+            items={['add a repo', ...config.repos.map((r) => `remove ${r}`)]}
+            onSelect={(_item, index) => {
+              if (index === 0) return setScreen('repos-add');
+              const gone = config.repos[index - 1];
+              update(({ repos }) => ({ repos: repos.filter((r) => r !== gone) }), () => `stopped watching ${gone}`);
             }}
           />
         </BBox>
@@ -127,7 +139,7 @@ export function App({
           <RepoPicker
             existing={config.repos}
             onDone={(repo) => {
-              if (repo && !config.repos.includes(repo)) update({ repos: [...config.repos, repo] });
+              if (repo && !config.repos.some((r) => r.toLowerCase() === repo.toLowerCase())) update({ repos: [...config.repos, repo] }, () => `watching ${repo}`);
               setScreen('repos');
             }}
           />
@@ -140,11 +152,11 @@ export function App({
       )}
       {screen === 'service' && (
         <BBox title="service" width={width} height={bodyHeight}>
-          <ServiceInstaller onDone={(msg) => { setMessage(msg); setScreen('dashboard'); }} />
+          <ServiceScreen onDone={(msg) => { setMessage(msg); setScreen('dashboard'); }} />
         </BBox>
       )}
 
-      <Keys keys={keys} />
+      <Keys lines={hints} />
     </Box>
   );
 }
@@ -163,12 +175,25 @@ function AgentPicker({ onPick }: { onPick: (name: AgentName) => void }) {
   return <Menu items={installed} onSelect={(item) => onPick(item as AgentName)} />;
 }
 
-function ServiceInstaller({ onDone }: { onDone: (msg: string) => void }) {
-  useEffect(() => {
-    void import('../service.js')
-      .then((m) => m.installService())
-      .then((p) => onDone(`service installed: ${p}`))
-      .catch((e) => onDone(`service install failed: ${(e as Error).message}`));
-  }, []);
-  return <Text color={theme.dim}>installing service…</Text>;
+function ServiceScreen({ onDone }: { onDone: (msg: string) => void }) {
+  const [installed, setInstalled] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void serviceInstalled().then(setInstalled); }, []);
+  if (installed === null) return null;
+  if (busy) return <Text color={theme.dim}>one moment…</Text>;
+  const act = (run: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    run().then(() => onDone(done)).catch((e) => onDone(`service: ${(e as Error).message}`));
+  };
+  return (
+    <>
+      <Text color={theme.dim}>{installed ? 'PRWatch starts at login' : 'start PRWatch now, and at login'}</Text>
+      <Menu
+        items={installed ? ['install again', 'stop and remove'] : ['install']}
+        onSelect={(_item, index) => (index === 0
+          ? act(() => installService(), 'service installed')
+          : act(() => uninstallService(), 'service stopped and removed'))}
+      />
+    </>
+  );
 }

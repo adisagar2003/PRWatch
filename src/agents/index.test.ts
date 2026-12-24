@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { makeAgent, agents, getAgent, SignedOutError } from './index.js';
+import { makeAgent, agents, getAgent, AgentUnavailableError, SignedOutError } from './index.js';
 import { killActiveProcessGroups } from '../run-command.js';
 
 let tmp: string;
@@ -107,6 +107,32 @@ describe('agent adapters', () => {
     const review = 'Summary: this change prints "Not logged in · Please run /login" too often.';
     expect(await run('claude', `echo '${review}'`)).toBe(review);
     expect(await run('codex', `${codex.replace('; exit 1', '')}; echo "timed out" >&2; exit 1`)).not.toBeInstanceOf(SignedOutError);
+  });
+
+  it('waits when the CLI reports a usage limit, and never takes that message as a review', async () => {
+    const run = async (name: 'claude' | 'codex', script: string) => {
+      const agent = makeAgent(name, await writeScript(`limit-${name}`, script), (p) => [p]);
+      return agent.review({ cwd: tmp, prompt: 'x', timeoutMs: 5000 }).then((out) => out.trim(), (e: Error) => e);
+    };
+    // Printed by the real codex 0.180.0.
+    const codex = 'ERROR: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 9:12 PM.';
+    const claude = "You've hit your session limit · resets 3pm (America/New_York)";
+    const stopped = [
+      [await run('codex', `echo "a warning" >&2; echo "${codex}" >&2; exit 1`), 'codex is at its usage limit until 9:12 PM'],
+      [await run('codex', 'echo "ERROR: Your workspace is out of credits. Add credits to continue." >&2; exit 1'), 'codex is at its usage limit'],
+      [await run('claude', `echo "${claude}"; exit 1`), 'claude is at its usage limit until 3pm (America/New_York)'],
+    ] as const;
+    for (const [error, message] of stopped) {
+      expect(error).toBeInstanceOf(AgentUnavailableError);
+      expect((error as Error).message).toBe(message);
+    }
+
+    // With no error code, a PR may have made the agent say it. Do not post it, but do not stop all reviews.
+    const said = await run('claude', `echo "${claude}"`);
+    expect(said).toBeInstanceOf(Error);
+    expect(said).not.toBeInstanceOf(AgentUnavailableError);
+    const review = `Summary: the new text "${claude.replace("'", '’')}" is not clear.`;
+    expect(await run('claude', `echo '${review}'`)).toBe(review);
   });
 
   it('an error shows the end of the output, where the reason is', async () => {

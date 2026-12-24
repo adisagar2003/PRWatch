@@ -52,7 +52,10 @@ const SIGN_IN: Partial<Record<AgentName, string>> = {
   codex: 'Run `codex login`',
 };
 
-export class SignedOutError extends Error {
+/** The agent cannot work now. It is not the PR's fault, so the watcher waits and does not count a failure. */
+export class AgentUnavailableError extends Error {}
+
+export class SignedOutError extends AgentUnavailableError {
   constructor(name: AgentName) {
     super(`${name} is signed out. ${SIGN_IN[name] ?? 'Sign in to it'}`);
   }
@@ -69,13 +72,32 @@ function saysSignedOut(name: AgentName, stdout: string, stderr = ''): boolean {
   return name === 'codex' && /(^|\n)Error: Not logged in\.[^\n]*$/.test(stderr.trim());
 }
 
+/** The CLI's own message about a usage limit, as strict as above. */
+function limitMessage(name: AgentName, stdout: string, stderr = ''): string | undefined {
+  if (name === 'claude') return /^You['’]ve hit your [^\n]{0,40}limit\b[^\n]{0,200}$/.exec(stdout.trim())?.[0];
+  if (name !== 'codex') return undefined;
+  return /(?:^|\n)ERROR: ((?:You[’']ve hit your usage limit|Your workspace is out of credits|You hit your spend cap)\b[^\n]*)$/
+    .exec(stderr.trim())?.[1];
+}
+
+function limitError(name: AgentName, message: string): AgentUnavailableError {
+  const until = /(?:try again at|resets(?: at)?) ([^\n.]{1,60})/.exec(message)?.[1];
+  return new AgentUnavailableError(`${name} is at its usage limit${until ? ` until ${until}` : ''}`);
+}
+
 async function reviewOutput(name: AgentName, output: Promise<string>): Promise<string> {
   try {
     const text = await output;
     if (saysSignedOut(name, text)) throw new SignedOutError(name);
+    // No error code, so a PR may have made the agent say this. It is not a review, but do not stop the others.
+    if (limitMessage(name, text)) throw new Error(`${name} gave only a usage limit message`);
     return text;
   } catch (e) {
-    if (e instanceof CommandError && saysSignedOut(name, e.stdout, e.stderr)) throw new SignedOutError(name);
+    if (e instanceof CommandError) {
+      if (saysSignedOut(name, e.stdout, e.stderr)) throw new SignedOutError(name);
+      const limit = limitMessage(name, e.stdout, e.stderr);
+      if (limit) throw limitError(name, limit);
+    }
     throw e;
   }
 }

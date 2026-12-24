@@ -1,0 +1,28 @@
+$ systemd-analyze verify --user prwatch.service   # PATH has "/mnt/c/Program Files/Git/cmd"
+# before
+prwatch.service:8: Invalid environment assignment, ignoring: Files/Git/cmd:/home/me/.local/bin
+# after
+no problem found
+
+$ python3 plistlib   # a folder with the name R&D
+# before
+xml.parsers.expat.ExpatError: not well-formed (invalid token): line 9, column 16
+# after
+/R&D/index.js
+
+# this container has no systemd service manager
+
+$ prw service install
+prwatch: This system cannot run the service. Run prw daemon in a terminal
+
+# with a fake systemctl
+
+$ prw service install
+PRWatch runs now, and starts at login.
+To stop it: prw service uninstall
+
+$ prw service uninstall
+PRWatch stopped. It does not start at login.
+
+$ prw service uninstall
+The service is not installed.

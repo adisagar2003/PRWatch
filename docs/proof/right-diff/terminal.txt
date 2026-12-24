@@ -1,0 +1,50 @@
+Real watcher, fake gh, local Git repo. The agent runs the diff command from the prompt.
+
+# BEFORE (main)
+
+## A normal PR: 1 file changed
+retry.js | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+## A PR into develop: 1 file changed
+login.js | 40 ++++++++++++++++++++++++++++++++++++++++
+ pay.js   | 40 ++++++++++++++++++++++++++++++++++++++++
+ retry.js |  2 +-
+ 3 files changed, 81 insertions(+), 1 deletion(-)
+
+## An old PR: main is 60 commits ahead. 1 file changed
+fatal: origin/HEAD...HEAD: no merge base
+
+## A force-push, then a re-review
+**🔁 Re-review** — changes since `527e544`
+
+merge-base --is-ancestor: exit 128 fatal: Not a valid commit name 527e5442167acd3643bcbdad221ac2113576b6fe
+full diff: exit 0  1 file changed, 1 insertion(+), 1 deletion(-)
+
+# AFTER
+
+## A normal PR: 1 file changed
+retry.js | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+## A PR into develop: 1 file changed
+retry.js | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+## An old PR: main is 60 commits ahead. 1 file changed
+retry.js | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+## A force-push, then a re-review
+**🔁 Re-review** — changes since `527e544`
+
+merge-base --is-ancestor: exit 128 fatal: Not a valid commit name 527e5442167acd3643bcbdad221ac2113576b6fe
+full diff: exit 0  1 file changed, 1 insertion(+), 1 deletion(-)
+
+# Real GitHub, this repo (git clone in place of gh repo clone)
+PR 27 into main, clone 3226 ms
+  before: 20 files changed, 295 insertions(+), 25 deletions(-)
+  after:  20 files changed, 295 insertions(+), 25 deletions(-)
+PR 26 into main, clone 2926 ms
+  before: 11 files changed, 258 insertions(+), 12 deletions(-)
+  after:  11 files changed, 258 insertions(+), 12 deletions(-)

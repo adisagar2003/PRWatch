@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { runCommand } from '../run-command.js';
+import { quietMentions } from '../quiet-mentions.js';
 import { hideSecrets } from '../security/hide.js';
 import type { ForgeAdapter, LineComment, PR, PRComment } from './types.js';
 
@@ -19,12 +20,15 @@ export const defaultExec: Exec = async (cmd, args, opts) => ({
   stdout: await runCommand(cmd, args, { cwd: opts?.cwd, timeoutMs: 120_000 }),
 });
 
-export async function checkGhAuth(exec: Exec = defaultExec): Promise<boolean> {
+/** What the user must fix before gh works; undefined = ready. */
+export async function ghProblem(exec: Exec = defaultExec): Promise<string | undefined> {
   try {
     await exec('gh', ['auth', 'status']);
-    return true;
-  } catch {
-    return false;
+    return undefined;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ENOENT'
+      ? 'gh is not installed → https://cli.github.com'
+      : 'gh is not logged in → gh auth login';
   }
 }
 
@@ -45,12 +49,34 @@ export async function listUserRepos(
   return raw.map((r) => r.nameWithOwner);
 }
 
+/** GitHub refuses a longer comment. */
+const MAX_COMMENT = 65_536;
+const CUT = '\n\n✂️ This comment was too long. PRWatch cut the end.';
+
+/** Every text that PRWatch posts goes through here. Secrets first, because the second step changes the text. */
+function safeToPost(text: string): string {
+  const hidden = hideSecrets(text);
+  let out = quietMentions(hidden);
+  // Cut before the second step, because a cut can turn code into normal text.
+  for (let keep = 60_000; out.length > MAX_COMMENT; keep -= 10_000) {
+    out = quietMentions(hidden.slice(0, keep)) + CUT;
+  }
+  return out;
+}
+
+/** The local branch to compare a PR with. The prompts name it. */
+export const DIFF_BASE = 'prwatch-base';
+
 export class GitHubForge implements ForgeAdapter {
   name = 'github';
 
   constructor(private exec: Exec = defaultExec) {}
 
   private login?: Promise<string>;
+  /** Where each cloned commit is, for localDiff. */
+  private clones = new Map<string, string>();
+  /** The branch that each listed PR targets, for clone. */
+  private targets = new Map<string, string>();
 
   /** The gh user prwatch posts as, looked up once; a failed lookup is retried next call. */
   private viewer(): Promise<string> {
@@ -71,6 +97,7 @@ export class GitHubForge implements ForgeAdapter {
       created_at: string; head: { ref: string; sha: string; repo: { full_name: string } | null };
       base: { ref: string; sha: string }; user: { login: string };
     }>;
+    for (const p of raw) this.targets.set(`${repo}#${p.number}`, p.base.ref);
     return raw.map((p) => ({
       number: p.number,
       title: p.title,
@@ -98,6 +125,8 @@ export class GitHubForge implements ForgeAdapter {
   }
 
   async clone(repo: string, pr: number, dir: string): Promise<string> {
+    // A stop in the middle of a job leaves the old clone, and git refuses a folder that is not empty.
+    await fs.rm(dir, { recursive: true, force: true });
     await this.exec('gh', ['repo', 'clone', repo, dir, '--', '--depth', '50']);
     // Not `gh pr checkout`: shallow clones are implicitly single-branch, so it
     // cannot create a tracking branch. refs/pull/N/head also covers fork PRs.
@@ -107,7 +136,31 @@ export class GitHubForge implements ForgeAdapter {
     await this.exec('git', ['checkout', 'prwatch-pr'], { cwd: dir });
     // May be newer than the PR listing if the author pushed in between.
     const { stdout } = await this.exec('git', ['rev-parse', 'HEAD'], { cwd: dir });
-    return stdout.trim();
+    const head = stdout.trim();
+    this.clones.set(head, dir);
+    await this.fetchTarget(repo, pr, dir);
+    return head;
+  }
+
+  /**
+   * Point the local branch prwatch-base at the branch that the PR targets. The clone has only the
+   * default branch, and too few commits for an old PR, so `git diff` would be wrong or fail.
+   */
+  private async fetchTarget(repo: string, pr: number, dir: string): Promise<void> {
+    const git = (...args: string[]) => this.exec('git', args, { cwd: dir });
+    const target = this.targets.get(`${repo}#${pr}`);
+    await git('branch', '--force', DIFF_BASE, 'origin/HEAD').catch(() => { /* no default branch */ });
+    if (target === undefined) return;
+    const branch = `+refs/heads/${target}:refs/heads/${DIFF_BASE}`;
+    try {
+      await git('fetch', '--depth', '50', 'origin', branch);
+      for (const more of ['--deepen=1000', '--unshallow']) {
+        if (await git('merge-base', DIFF_BASE, 'HEAD').then(() => true, () => false)) return;
+        await git('fetch', more, 'origin', branch, `pull/${pr}/head`);
+      }
+    } catch {
+      // The target branch is gone, or the two have no common commit. Use what the clone has.
+    }
   }
 
   async listCommentsSince(repo: string, since: string): Promise<PRComment[]> {
@@ -148,7 +201,7 @@ export class GitHubForge implements ForgeAdapter {
 
   async postComment(repo: string, pr: number, body: string): Promise<void> {
     const file = path.join(os.tmpdir(), `prwatch-comment-${pr}-${process.pid}.md`);
-    await fs.writeFile(file, hideSecrets(body));
+    await fs.writeFile(file, safeToPost(body));
     try {
       await this.exec('gh', ['pr', 'comment', String(pr), '--repo', repo, '--body-file', file]);
     } finally {
@@ -158,9 +211,27 @@ export class GitHubForge implements ForgeAdapter {
 
   async getDiff(repo: string, baseRef: string, headSha: string): Promise<string> {
     // Not `gh pr diff`: that follows the live head, which may have moved since the clone.
-    const { stdout } = await this.exec('gh', [
-      'api', '-H', 'Accept: application/vnd.github.diff', `repos/${repo}/compare/${baseRef}...${headSha}`,
-    ]);
+    try {
+      const { stdout } = await this.exec('gh', [
+        'api', '-H', 'Accept: application/vnd.github.diff', `repos/${repo}/compare/${baseRef}...${headSha}`,
+      ]);
+      return stdout;
+    } catch (e) {
+      // GitHub refuses to send a diff with more than 300 files or 20,000 lines.
+      const dir = this.clones.get(headSha);
+      if (dir === undefined) throw e;
+      return this.localDiff(dir, baseRef, headSha).catch(() => { throw e; });
+    }
+  }
+
+  /** The same diff, made from the clone. */
+  private async localDiff(dir: string, base: string, head: string): Promise<string> {
+    // The clone is shallow, so the common commit can be missing.
+    await this.exec('git', ['fetch', '--unshallow', 'origin'], { cwd: dir }).catch(() => { /* already complete */ });
+    await this.exec('git', ['fetch', 'origin', base], { cwd: dir });
+    const { stdout } = await this.exec('git', [
+      'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', `FETCH_HEAD...${head}`,
+    ], { cwd: dir });
     return stdout;
   }
 
@@ -178,7 +249,7 @@ export class GitHubForge implements ForgeAdapter {
         ...(c.startLine !== undefined && c.startLine < c.line
           ? { start_line: c.startLine, start_side: 'RIGHT' }
           : {}),
-        body: hideSecrets(c.body),
+        body: safeToPost(c.body),
       })),
     };
     const file = path.join(os.tmpdir(), `prwatch-review-${pr}-${process.pid}.json`);

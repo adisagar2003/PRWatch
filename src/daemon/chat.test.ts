@@ -78,6 +78,12 @@ describe('runChatJob', () => {
   const deps = (f: ForgeAdapter, a: AgentAdapter) =>
     ({ forge: f, agent: a, cacheRoot: path.join(tmp, 'cache'), timeoutMs: 5000, log: () => {} });
 
+  it('takes the answer out of a markdown fence', async () => {
+    const f = forge();
+    await runChatJob(deps(f, agent(async () => '```markdown\nIt is **safe**.\n```')), 'a/b', pr, c());
+    expect((f.postComment as ReturnType<typeof vi.fn>).mock.calls[0][2]).toContain('\n\nIt is **safe**.\n\n---');
+  });
+
   it('answers read-only, quotes the question, marks the reply, and cleans up', async () => {
     const f = forge();
     let opts: Parameters<AgentAdapter['review']>[0] | undefined;

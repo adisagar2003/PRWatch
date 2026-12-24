@@ -1,0 +1,28 @@
+# Before
+19:12  daemon started
+Watching 1 repo with codex. Checks every 0.03 min. Press Ctrl+C to stop.
+19:12  reviewing sample/atlas#42 "Make retries configurable" with codex
+19:12  FAILED sample/atlas#42: codex exited 1: ap in the meantime.warning: Model metadata for `gpt-5` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.ERROR: You’ve hit your usage limit. Upgrade to Pro (https://chatgp
+19:12  reviewing sample/atlas#42 "Make retries configurable" with codex
+19:12  FAILED sample/atlas#42: codex exited 1: ap in the meantime.warning: Model metadata for `gpt-5` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.ERROR: You’ve hit your usage limit. Upgrade to Pro (https://chatgp
+19:12  reviewing sample/atlas#42 "Make retries configurable" with codex
+19:12  FAILED sample/atlas#42: codex exited 1: ap in the meantime.warning: Model metadata for `gpt-5` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.ERROR: You’ve hit your usage limit. Upgrade to Pro (https://chatgp
+19:13  daemon stopping (SIGINT)
+reviewed: [] given up: [ 42 ] history: failed,failed,failed
+
+# After (the limit is over after 11 seconds)
+19:13  daemon started
+Watching 1 repo with codex. Checks every 0.03 min. Press Ctrl+C to stop.
+19:13  reviewing sample/atlas#42 "Make retries configurable" with codex
+19:13  poll failed, will retry: codex is at its usage limit until 9:13 PM
+Still running. Fix the problem and prwatch will continue.
+19:13  reviewing sample/atlas#42 "Make retries configurable" with codex
+19:13  reviewing sample/atlas#42 "Make retries configurable" with codex
+19:14  reviewing sample/atlas#42 "Make retries configurable" with codex
+19:14  reviewing sample/atlas#42 "Make retries configurable" with codex
+19:14  reviewing sample/atlas#42 "Make retries configurable" with codex
+19:14  reviewing sample/atlas#42 "Make retries configurable" with codex
+19:14  posted review for sample/atlas#42
+19:14  polling again
+19:14  daemon stopping (SIGINT)
+reviewed: [ 42 ] given up: [] history: posted

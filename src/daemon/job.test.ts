@@ -162,6 +162,25 @@ describe('runReviewJob: line comments', () => {
     expect((forge.postLineComments as ReturnType<typeof vi.fn>).mock.calls[0][3]).toBe('cloned9');
   });
 
+  it('posts a short summary when the agent also gave a comment list', async () => {
+    const list = (json: unknown) => '\n\n```prwatch-comments\n' + JSON.stringify(json) + '\n```';
+    const posted = async (text: string) => {
+      const forge = fakeForge();
+      const result = await runReviewJob(on(forge, async () => text), 'a/b', pr);
+      return { result, body: (forge.postComment as ReturnType<typeof vi.fn>).mock.calls[0]?.[2] as string | undefined };
+    };
+    // The summary says little, so it also lists each issue: GitHub can refuse a line comment.
+    const bug = await posted('One bug.' + list([{ path: 'a.ts', line: 2, body: 'Zero is\nlost.' }, { path: 'z.ts', line: 9, body: 'Off the diff.' }]));
+    expect(bug.result).toBe('posted');
+    expect(bug.body).toContain('One bug.\n\n- `a.ts:2` Zero is lost.\n- `z.ts:9` Off the diff.');
+    const good = await posted('Looks good.' + list([]));
+    expect(good.result).toBe('posted');
+    expect(good.body).toContain('Looks good.');
+    // No summary and no issue: this is not a review.
+    expect(await posted(list([]))).toEqual({ result: 'failed', body: undefined });
+    expect(await posted('Oops.\n\n```prwatch-comments\n[{bad\n```')).toEqual({ result: 'failed', body: undefined });
+  });
+
   it('skips the line-comment call when none survive the diff check', async () => {
     const forge = fakeForge();
     const offDiff = LONG_REVIEW + '\n\n```prwatch-comments\n[{"path":"z.ts","line":1,"body":"b"}]\n```';

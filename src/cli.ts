@@ -6,7 +6,8 @@ Start here
 
 More
   prw dashboard          Open the dashboard in your browser
-  prw service install    Start the watcher at login
+  prw service install    Start the watcher now and at login
+  prw service uninstall  Stop it
   prw --version          Show the version
   prw --help             Show this help
 `;

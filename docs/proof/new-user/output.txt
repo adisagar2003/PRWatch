@@ -1,0 +1,17 @@
+Real output of: prw daemon
+
+== before
+gh is not installed:
+prwatch: gh is not authenticated. Run `gh auth login` first.
+exit 1
+gh is signed out:
+prwatch: gh is not authenticated. Run `gh auth login` first.
+exit 1
+
+== after
+gh is not installed:
+prwatch: gh is not installed → https://cli.github.com
+exit 1
+gh is signed out:
+prwatch: gh is not logged in → gh auth login
+exit 1

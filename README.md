@@ -53,6 +53,7 @@ prw                   # TUI: add repos, pick your agent, check status
 prw dashboard         # open the local browser dashboard
 prw daemon            # start the watcher in the foreground (tmux-friendly)
 prw service install   # optional: run at login via launchd/systemd
+prw service uninstall # stop it, and do not run at login
 prw --help            # list the commands
 ```
 
@@ -87,14 +88,14 @@ The dashboard shows health and what the daemon is doing up top, and your recent 
 | `↑` `↓` | Move through reviews |
 | `⏎` | Open the selected PR in your browser |
 | `l` | Switch between reviews and the daemon log |
-| `r` / `a` / `i` | Repos, agent, install as a service |
+| `r` / `a` / `i` | Repos, agent, service: install or remove |
 | `c` | Turn conflict auto-fix on or off |
 | `s` | Cycle security checks through off, builtin and full |
 | `q` | Quit |
 
 <img width="1502" alt="prwatch TUI" src="https://github.com/user-attachments/assets/4c1b8abc-f259-4fc9-955a-3e49e5c229df" />
 
-Only PRs opened **after** you start watching a repo are reviewed — no backlog spam. Each PR is reviewed when it opens, then **re-reviewed after each push**, covering only the new commits (turn off with `"reReviewOnPush": false`). Every comment carries hidden `<!-- prwatch -->` and `<!-- prwatch head=SHA -->` markers, so running twice can't post a second review of the same commit. With security off, prwatch skips its own conflict-resolution commits. With security enabled and re-review on push active, it checks them on the next poll.
+Only PRs opened **after** you start watching a repo are reviewed — no backlog spam. Each PR is reviewed when it opens, then **re-reviewed after each push**, covering only the new commits (turn off with `"reReviewOnPush": false`). With security off, a push that only brings in the base branch ("Update branch", or a rebase) is not reviewed again. Every comment carries hidden `<!-- prwatch -->` and `<!-- prwatch head=SHA -->` markers, so running twice can't post a second review of the same commit. With security off, prwatch skips its own conflict-resolution commits. With security enabled and re-review on push active, it checks them on the next poll.
 
 ## Security review
 
@@ -211,6 +212,10 @@ prwatch fences the PR title/description inside `<untrusted-pr-content>` tags in 
 
 Before PRWatch posts a comment, it removes secrets in common formats, such as private keys and GitHub, AWS or OpenAI tokens. It cannot find encoded or unusual secrets.
 
+In a very big PR, PRWatch reads the first 20,000 characters of the description, and cuts the end of a comment that is too long for GitHub.
+
+A posted comment does not notify people or teams. PRWatch puts an invisible character after the `@` in a name, but not in code.
+
 prwatch's own settings files (`.prwatch/rubric.md`, `.prwatch/learnings.md`) are read from the default branch, not the PR checkout, so a PR can't edit them to change its review or symlink them to a local secret.
 
 ## State
@@ -224,6 +229,7 @@ Everything lives in `~/.prwatch/`:
 | `rubric.md` | Your default review rubric. |
 | `logs/daemon.log` | Poll, review, and post activity — first place to look. |
 | `cache/` | Temp shallow clones. Empty between reviews. |
+| `daemon.sock` | Shows that a watcher is running. Only one can run at a time. |
 
 ## Finding repos to watch
 

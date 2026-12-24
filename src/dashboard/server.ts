@@ -50,7 +50,8 @@ export async function serve(load = snapshot, proof = readProof) {
       const data = await request;
       if (pending === request) {
         latest = data;
-        expires = Date.now() + 60_000;
+        // Do not keep a failure, so Retry works as soon as the user fixes it.
+        expires = data.failed ? 0 : Date.now() + 60_000;
       }
       return data;
     } finally {
@@ -115,8 +116,12 @@ export async function serve(load = snapshot, proof = readProof) {
         }
       }
       res.writeHead(404).end();
-    } catch {
-      res.writeHead(502).end('Unable to access local PRWatch data.');
+    } catch (err) {
+      // Name the broken file, so the user can fix it. Only the user can open this page.
+      const message = err instanceof Error && /^invalid (config|state) at /.test(err.message)
+        ? 'First, fix this: ' + err.message
+        : 'Unable to access local PRWatch data.';
+      res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' }).end(message);
     }
   });
   server.listen(0, '127.0.0.1');

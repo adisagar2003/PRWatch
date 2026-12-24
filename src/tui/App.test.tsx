@@ -5,17 +5,30 @@ import path from 'node:path';
 import React from 'react';
 import { render } from 'ink-testing-library';
 import { App } from './App.js';
+import type { Server } from 'node:net';
 import { DEFAULT_CONFIG } from '../config.js';
+import { claimWatcher } from '../daemon/one-watcher.js';
 import type { AgentAuth } from '../agents/index.js';
 
 let tmp: string;
 let auth: AgentAuth = 'ok';
+let gh: string | undefined;
 
-vi.mock('../forge/github.js', () => ({ checkGhAuth: async () => true, listUserRepos: async () => [] }));
+vi.mock('../forge/github.js', () => ({ ghProblem: async () => gh, listUserRepos: async () => [] }));
+let installed = false;
+const service = vi.fn();
+vi.mock('../service.js', () => ({
+  serviceInstalled: async () => installed,
+  installService: async () => { service('install'); },
+  uninstallService: async () => { service('uninstall'); },
+}));
 vi.mock('../agents/index.js', () => ({
   getAgent: (name: string) => ({ name, loginHint: `${name} login`, checkAuth: async () => auth }),
   detectInstalledAgents: async () => [],
 }));
+
+let size = { cols: 100, rows: 30 };
+vi.mock('./btop.js', async (load) => ({ ...await load<object>(), useTerminalSize: () => size }));
 
 const ESC = String.fromCharCode(27);
 const ANSI = new RegExp(String.fromCharCode(27) + '\\[[0-9;]*m', 'g');
@@ -26,6 +39,8 @@ beforeEach(async () => {
   tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'prwatch-test-'));
   process.env.PRWATCH_HOME = tmp;
   auth = 'ok';
+  gh = undefined;
+  size = { cols: 100, rows: 30 };
 });
 
 afterEach(async () => {
@@ -55,6 +70,126 @@ async function seed(extra: Record<string, unknown> = {}) {
 const app = (over = {}, open = vi.fn()) => ({
   open,
   ...render(<App initialConfig={{ ...DEFAULT_CONFIG, repos: ['a/b'], ...over }} open={open} />),
+});
+
+describe('terminal size', () => {
+  const SIZES = [[40, 16], [50, 16], [60, 24], [70, 16], [80, 24], [90, 20], [100, 30], [130, 40], [200, 60]];
+  const lines = (frame: string | undefined) => plain(frame).split('\n');
+
+  it.each(SIZES)('shows every key at %i x %i', async (cols, rows) => {
+    size = { cols, rows };
+    const { lastFrame, unmount } = app();
+    await settle();
+    const frame = lines(lastFrame());
+    const keys = frame.slice(frame.map((l) => l[0]).lastIndexOf('╰') + 1).join('\n');
+    for (const key of ['↑↓ move', '⏎ open PR', 'l log', 'r repos', 'a agent', 's security', 'c auto-fix', 'i service', 'q quit']) {
+      expect(keys).toContain(key);
+    }
+    expect(frame.length).toBeLessThanOrEqual(rows);
+    unmount();
+  });
+
+  it.each(SIZES)('shows the whole welcome text, and a whole logo or none, at %i x %i', async (cols, rows) => {
+    size = { cols, rows };
+    const { lastFrame, unmount } = app({ repos: [] });
+    await settle();
+    const frame = lines(lastFrame());
+    expect(frame.length).toBeLessThanOrEqual(rows);
+    const text = frame.map((l) => l.replace(/[│\u2800-\u28ff]/g, '')).join(' ').replace(/\s+/g, ' ');
+    expect(text).toContain('code review for every new pull request · with the agent you already pay for');
+    expect(text).toContain('nothing watched yet · press r to add a repo, then run prw daemon');
+    expect([0, 10]).toContain(frame.filter((l) => /[\u2801-\u28ff]/.test(l)).length);
+    expect([0, 10]).toContain(frame.filter((l) => /[@!:]{2}|:   : :/.test(l)).length);
+    unmount();
+  });
+
+  it('shows the whole welcome text at every height', async () => {
+    for (let rows = 14; rows < 46; rows++) {
+      for (const cols of [50, 80, 120]) {
+        size = { cols, rows };
+        const { lastFrame, unmount } = app({ repos: [] });
+        const text = lines(lastFrame()).map((l) => l.replace(/[│\u2800-\u28ff]/g, '')).join(' ').replace(/\s+/g, ' ');
+        expect(text, `${cols} x ${rows}`).toContain('code review for every new pull request · with the agent you already pay for');
+        expect(text, `${cols} x ${rows}`).toContain('nothing watched yet · press r to add a repo, then run prw daemon');
+        unmount();
+      }
+    }
+  });
+
+  it('keeps a message readable in a narrow terminal', async () => {
+    size = { cols: 50, rows: 16 };
+    await seed();
+    const { stdin, lastFrame, unmount } = app();
+    await settle();
+    stdin.write('s');
+    await settle();
+    expect(lines(lastFrame())[0]).toContain('security builtin');
+    unmount();
+  });
+});
+
+describe('status of the watcher', () => {
+  const limit = `[${iso(0)}] daemon started\n[${iso(0)}] poll failed, will retry: claude is at its usage limit until 3pm\n`;
+  const writeLog = async (text: string) => {
+    await fs.mkdir(path.join(tmp, 'logs'));
+    await fs.writeFile(path.join(tmp, 'logs', 'daemon.log'), text);
+  };
+
+  it('is up, with the reason, when the watcher waits for the agent', async () => {
+    await writeLog(limit);
+    const socket = await claimWatcher(); // As the running watcher does. It has not completed a check.
+    const { lastFrame, unmount } = app();
+    try {
+      await settle();
+      expect(plain(lastFrame())).toContain('● daemon up');
+      expect(plain(lastFrame())).toContain('⚠ claude is at its usage limit until 3pm');
+      expect(plain(lastFrame())).not.toContain('to start watching');
+    } finally {
+      unmount();
+      (socket as Server).close();
+    }
+  });
+
+  it('hides the reason after the watcher works again, or stops', async () => {
+    await writeLog(limit);
+    const { lastFrame, unmount } = app();
+    await settle();
+    expect(plain(lastFrame())).toContain('daemon not started');
+    expect(plain(lastFrame())).not.toContain('usage limit');
+    unmount();
+
+    const socket = await claimWatcher();
+    await fs.appendFile(path.join(tmp, 'logs', 'daemon.log'), `[${iso(0)}] polling again\n`);
+    const again = app();
+    try {
+      await settle();
+      expect(plain(again.lastFrame())).toContain('● daemon up');
+      expect(plain(again.lastFrame())).not.toContain('usage limit');
+    } finally {
+      again.unmount();
+      (socket as Server).close();
+    }
+  });
+
+  it('does not show a review as running after the watcher stopped', async () => {
+    await seed({ lastTickAt: iso(60), active: { repo: 'a/b', pr: 9, title: 'Old', kind: 'review', startedAt: iso(50), rereview: false } });
+    const { lastFrame, unmount } = app();
+    await settle();
+    expect(plain(lastFrame())).toContain('daemon stopped');
+    expect(plain(lastFrame())).not.toContain('reviewing a/b#9');
+    unmount();
+  });
+});
+
+it('shows a repo that prwatch cannot read', async () => {
+  await seed();
+  await fs.mkdir(path.join(tmp, 'logs'));
+  await fs.writeFile(path.join(tmp, 'logs', 'daemon.log'),
+    `[${iso(1)}] could not list PRs for a/b: not found, or no access → run prw and press r\n`);
+  const { lastFrame, unmount } = app();
+  await settle();
+  expect(plain(lastFrame())).toContain('⚠ a/b: not found, or no access → press r');
+  unmount();
 });
 
 describe('App dashboard', () => {
@@ -152,6 +287,64 @@ describe('App dashboard', () => {
     expect(f).toContain('posted review for a/b#2');
   });
 
+  it('does not remove a repo when you only press enter', async () => {
+    const repos = ['a/b', 'c/d'];
+    await fs.writeFile(path.join(tmp, 'config.json'), JSON.stringify({ repos }));
+    const saved = async () => JSON.parse(await fs.readFile(path.join(tmp, 'config.json'), 'utf8')).repos;
+    const { stdin, lastFrame, unmount } = app({ repos });
+    await settle();
+    const press = async (...keys: string[]) => { for (const key of keys) { stdin.write(key); await settle(60); } };
+
+    await press('r');
+    expect(plain(lastFrame())).toContain('❯ add a repo');
+    await press('\r');
+    expect(plain(lastFrame())).toMatch(/─ add a repo ─/);
+    expect(await saved()).toEqual(repos);
+
+    // To remove a repo, move to it. The next enter must not remove another one.
+    await press(ESC, 'r', `${ESC}[B`, '\r');
+    expect(await saved()).toEqual(['c/d']);
+    expect(plain(lastFrame())).toContain('stopped watching a/b');
+    await press('\r');
+    expect(await saved()).toEqual(['c/d']);
+    unmount();
+  });
+
+  it('asks before it installs the service, and can remove it', async () => {
+    installed = false;
+    service.mockClear();
+    const { stdin, lastFrame, unmount } = app();
+    await settle();
+    const press = async (...keys: string[]) => { for (const key of keys) { stdin.write(key); await settle(60); } };
+    await press('i');
+    expect(plain(lastFrame())).toContain('❯ install');
+    expect(service).not.toHaveBeenCalled();
+    await press('\r');
+    expect(service.mock.calls).toEqual([['install']]);
+    expect(plain(lastFrame())).toContain('service installed');
+
+    installed = true;
+    await press('i');
+    expect(plain(lastFrame())).toContain('❯ install again');
+    await press(`${ESC}[B`, '\r');
+    expect(service.mock.calls).toEqual([['install'], ['uninstall']]);
+    expect(plain(lastFrame())).toContain('service stopped and removed');
+    unmount();
+  });
+
+  it('scrolls a long list of repos', async () => {
+    size = { cols: 80, rows: 14 };
+    const repos = Array.from({ length: 30 }, (_, i) => `team/repo-${i + 1}`);
+    const { stdin, lastFrame, unmount } = app({ repos });
+    await settle();
+    stdin.write('r');
+    await settle(50);
+    for (let i = 0; i < 30; i++) { stdin.write(`${ESC}[B`); await settle(10); }
+    expect(plain(lastFrame())).toContain('❯ remove team/repo-30');
+    expect(plain(lastFrame()).split('\n').length).toBeLessThanOrEqual(14);
+    unmount();
+  });
+
   it('opens the repos screen on r and returns on esc', async () => {
     await seed();
     const { stdin, lastFrame } = app();
@@ -207,4 +400,30 @@ it('keeps dashboard security changes when the terminal updates another setting',
   await settle(100);
   expect(JSON.parse(await fs.readFile(file, 'utf8')).security).toBe('full');
   unmount();
+});
+
+describe('a new user', () => {
+  it('sees what to fix first, and then how to add a repo', async () => {
+    gh = 'gh is not installed → https://cli.github.com';
+    auth = 'missing';
+    const { lastFrame } = app({ repos: [] });
+    await settle();
+    expect(plain(lastFrame())).toContain('gh is not installed → https://cli.github.com');
+    expect(plain(lastFrame())).not.toContain('press r');
+
+    gh = undefined; // Fixed in another terminal: no restart is necessary.
+    await settle(3300);
+    expect(plain(lastFrame())).toContain('claude is not installed → press a to choose another');
+
+    auth = 'ok';
+    await settle(3300);
+    expect(plain(lastFrame())).toContain('press r to add a repo');
+  }, 12_000);
+
+  it('does not ask for a login that opencode does not need', async () => {
+    auth = 'not-authed';
+    const { lastFrame } = app({ repos: [], agent: 'opencode' });
+    await settle();
+    expect(plain(lastFrame())).toContain('press r to add a repo');
+  });
 });

@@ -1,0 +1,14 @@
+$ npx vitest run src/daemon/full-review.test.ts
+
+# Before the fix
+   ✓ reviews the PR code, hides secrets, and posts one time for each push  1312ms
+   × reviews again without a failure after a stop in the middle of a review 834ms
+   ✓ keeps the PR for later when the agent is signed out  1074ms
++ [2026-12-24T18:50:12.738Z] FAILED sample/atlas#42: gh exited 1: at Module.load (node:internal/modules/cjs/loader:1505:32)
++     "fatal: destination path '<temp>/home/cache/sample-atlas-42' already exists and is not an empty directory.\n"
+
+# After the fix
+ ✓ src/daemon/full-review.test.ts > reviews the PR code, hides secrets, and posts one time for each push 1235ms
+ ✓ src/daemon/full-review.test.ts > reviews again without a failure after a stop in the middle of a review 930ms
+ ✓ src/daemon/full-review.test.ts > keeps the PR for later when the agent is signed out 899ms
+      Tests  3 passed (3)

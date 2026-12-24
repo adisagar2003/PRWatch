@@ -7,7 +7,7 @@ import {
   backfillReviewedHeads, markOwnPush, recordHistory, type State,
 } from '../state.js';
 import { ensureHomeRubric } from '../rubric.js';
-import { GitHubForge, checkGhAuth } from '../forge/github.js';
+import { GitHubForge, ghProblem } from '../forge/github.js';
 import { getAgent, type AgentAdapter } from '../agents/index.js';
 import type { ForgeAdapter, PR } from '../forge/types.js';
 import { prsNeedingReview, prsNeedingConflictCheck } from './filter.js';
@@ -15,6 +15,8 @@ import { runReviewJob } from './job.js';
 import { runConflictJob } from './conflict.js';
 import { selectChatRequests, runChatJob } from './chat.js';
 import { createLogger } from './log.js';
+import { POLL_FAILED, POLL_WORKS, reportFailure, reportSuccess, type RepoProblems } from './repo-problem.js';
+import { claimWatcher } from './one-watcher.js';
 import { startMessage, withTerminal } from './terminal.js';
 import { killActiveProcessGroups } from '../run-command.js';
 import { notify } from '../notify.js';
@@ -29,6 +31,8 @@ export interface TickDeps {
   log: (msg: string) => void;
   now: () => Date;
   notify: (title: string, message: string) => void;
+  /** Kept between polls. */
+  repoProblems?: RepoProblems;
 }
 
 export async function tick(deps: TickDeps): Promise<void> {
@@ -48,6 +52,7 @@ async function runTick(deps: TickDeps): Promise<void> {
   const { forge, agent, config, state, saveState, cacheRoot, log, now, notify: send } = deps;
   const announce = (msg: string) => { if (config.notifications) send('PRWatch', msg); };
   const timeoutMs = config.agentTimeoutMinutes * 60_000;
+  const problems = deps.repoProblems ?? new Map();
   // Taken before any review runs: chat baselines here, so mentions made mid-review still count.
   const tickStart = now();
 
@@ -57,9 +62,10 @@ async function runTick(deps: TickDeps): Promise<void> {
     try {
       prs = await forge.listOpenPRs(repo);
     } catch (e) {
-      log(`could not list PRs for ${repo}: ${(e as Error).message}`);
+      reportFailure(problems, repo, e, log);
       continue;
     }
+    reportSuccess(problems, repo, log);
     backfillReviewedHeads(rs, prs);
     for (const pr of prsNeedingReview(prs, rs, config.reReviewOnPush)) {
       const sinceSha = rs.reviewed.includes(pr.number)
@@ -186,6 +192,7 @@ interface PollResult {
   waitMs: number;
   /** Why this poll could not run. */
   problem?: string;
+  repoProblems?: RepoProblems;
 }
 
 /** One poll. Never throws: a typo in config.json must not stop the watcher. */
@@ -193,6 +200,8 @@ export async function poll(
   log: (msg: string) => void, last: PollResult = { waitMs: 60_000 },
 ): Promise<PollResult> {
   let { waitMs } = last;
+  const repoProblems: RepoProblems = last.repoProblems ?? new Map();
+  const keep = () => (repoProblems.size > 0 ? { repoProblems } : {});
   try {
     const config = await loadConfig();
     waitMs = config.pollIntervalMinutes * 60_000;
@@ -212,19 +221,39 @@ export async function poll(
       log,
       now: () => new Date(),
       notify,
+      repoProblems,
     });
-    if (last.problem) log('polling again');
-    return { waitMs };
+    if (last.problem) log(POLL_WORKS);
+    return { waitMs, ...keep() };
   } catch (e) {
     const problem = (e as Error).message;
     // Report a problem once, not on every poll until it is fixed.
     if (problem !== last.problem) {
-      log(`poll failed, will retry: ${problem}`);
+      log(POLL_FAILED + problem);
       // A terminal already shows the log line above. A service needs the reason in its error output.
       const reason = process.stdout.isTTY ? '' : `prwatch: ${problem}\n`;
       console.error(`${reason}Still running. Fix the problem and prwatch will continue.`);
     }
-    return { waitMs, problem };
+    return { waitMs, problem, ...keep() };
+  }
+}
+
+const TURN_MS = 5000;
+
+/** Only one watcher may run. In a terminal, say so and stop. A service waits, and takes over later. */
+async function waitForTurn(log: (msg: string) => void): Promise<void> {
+  let waiting = false;
+  for (;;) {
+    const claim = await claimWatcher();
+    if (claim === 'unknown') log('could not check for another watcher. Run only one.');
+    if (claim !== 'taken') return;
+    if (process.stdout.isTTY) {
+      console.log('PRWatch is already running. Run prw to see it.');
+      process.exit(0);
+    }
+    if (!waiting) log('another watcher is running. This one waits until it stops.');
+    waiting = true;
+    await sleep(TURN_MS);
   }
 }
 
@@ -233,11 +262,14 @@ export async function startDaemon(): Promise<never> {
   await ensureHomeRubric();
   const file = createLogger();
 
-  if (!(await checkGhAuth())) {
-    file('gh is not authenticated — run `gh auth login`');
-    console.error('prwatch: gh is not authenticated. Run `gh auth login` first.');
+  const problem = await ghProblem();
+  if (problem) {
+    file(problem);
+    console.error(`prwatch: ${problem}`);
     process.exit(1);
   }
+
+  await waitForTurn(file);
 
   const log = withTerminal(file);
   const shutdown = (signal: 'SIGINT' | 'SIGTERM') => {

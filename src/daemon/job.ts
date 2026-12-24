@@ -3,8 +3,9 @@ import type { SecurityEvidence, SecurityMode } from '../security/types.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { ForgeAdapter, PR } from '../forge/types.js';
-import { SignedOutError, type AgentAdapter } from '../agents/index.js';
+import { AgentUnavailableError, type AgentAdapter } from '../agents/index.js';
 import type { ReviewProfile } from '../config.js';
+import { onNewBase, sameChange } from './git.js';
 import { resolveRubric } from '../rubric.js';
 import { buildPrompt, reReviewNote, lineCommentsNote } from '../prompt.js';
 import { resolveLearnings } from '../learnings.js';
@@ -89,6 +90,11 @@ export async function runReviewJob(
       log(`skip ${repo}#${pr.number}: no new commits since ${sinceSha.slice(0, 7)}`);
       return 'skipped-existing';
     }
+    // Security results are for one exact commit and base, so they need a new check.
+    if (sinceSha !== undefined && (deps.security ?? 'off') === 'off' && await sameChange(dir, sinceSha)) {
+      log(`skip ${repo}#${pr.number}: only the base branch changed`);
+      return 'skipped-existing';
+    }
     if (sinceSha !== undefined && head !== pr.headSha
       && await forge.hasMarkerComment(repo, pr.number, headMarker(head))) {
       log(`skip ${repo}#${pr.number}: prwatch comment already exists`);
@@ -107,21 +113,28 @@ export async function runReviewJob(
       securitySection = markdown + '\n\n---\n\n';
     }
     const rubric = await resolveRubric(dir);
+    const reviewed = sinceSha === undefined ? undefined : await onNewBase(dir, sinceSha);
     let diffNote = '';
     try {
-      diffNote = await writeDiffFiles({ forge, repo, pr, dir, head, known, sinceSha });
+      diffNote = await writeDiffFiles({ forge, repo, pr, dir, head, known, sinceSha: reviewed ?? sinceSha });
     } catch (e) {
       // Claude has no shell here, so without a diff its review would be a guess.
       if (agent.name === 'claude') throw new Error(`no diff to review: ${(e as Error).message}`);
     }
-    const prompt = buildPrompt(rubric, repo, pr, profile, await resolveLearnings(dir)) + (sinceSha ? reReviewNote(sinceSha) : '')
+    const prompt = buildPrompt(rubric, repo, pr, profile, await resolveLearnings(dir)) + (sinceSha ? reReviewNote(sinceSha, reviewed) : '')
       + diffNote
       + (lineComments ? lineCommentsNote() : '');
     const raw = (await agent.review({ cwd: dir, prompt, timeoutMs })).trim();
-    const { summary: output, comments, error } = splitReview(raw);
+    const { summary, comments, error, listed } = splitReview(raw);
     if (error) log(`${repo}#${pr.number}: ${error}`);
-    if (output.length < MIN_OUTPUT_CHARS) {
-      throw new Error(`agent output too short (${output.length} chars)`);
+    let output = summary;
+    if (summary.length < MIN_OUTPUT_CHARS) {
+      if (!listed || (summary === '' && comments.length === 0)) {
+        throw new Error(`agent output too short (${summary.length} chars)`);
+      }
+      // GitHub can refuse a line comment, so a short summary also lists each issue.
+      output = [summary, comments.map((c) => `- \`${c.path}:${c.line}\` ${c.body.trim().replace(/\s+/g, ' ')}`).join('\n')]
+        .filter(Boolean).join('\n\n');
     }
     if (!(await forge.isOpen(repo, pr.number))) {
       log(`skip ${repo}#${pr.number}: closed or merged while the review ran`);
@@ -138,7 +151,7 @@ export async function runReviewJob(
     }
     return 'posted';
   } catch (e) {
-    if (e instanceof SignedOutError) throw e; // Not the PR's fault, so it must not count as a failure.
+    if (e instanceof AgentUnavailableError) throw e; // Not the PR's fault, so it must not count as a failure.
     log(`FAILED ${repo}#${pr.number}: ${(e as Error).message}`);
     return 'failed';
   } finally {

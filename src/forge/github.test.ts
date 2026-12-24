@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
-import { GitHubForge, MARKER, headMarker, type Exec } from './github.js';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { GitHubForge, MARKER, ghProblem, headMarker, type Exec } from './github.js';
 
 function fakeExec(responses: Record<string, string>): { exec: Exec; calls: string[][] } {
   const calls: string[][] = [];
@@ -46,8 +49,12 @@ describe('GitHubForge', () => {
 
   it('clone shallow-clones then checks out the PR head via the fork-safe pull ref', async () => {
     const { exec, calls } = fakeExec({ 'git rev-parse HEAD': 'cafe123\n' });
-    expect(await new GitHubForge(exec).clone('a/b', 7, '/tmp/x')).toBe('cafe123');
-    expect(calls[0]).toEqual(['gh', 'repo', 'clone', 'a/b', '/tmp/x', '--', '--depth', '50']);
+    // The folder still holds an old clone, as after a stop in the middle of a job.
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'prw-clone-'));
+    await fs.writeFile(path.join(dir, 'old.txt'), 'old');
+    expect(await new GitHubForge(exec).clone('a/b', 7, dir)).toBe('cafe123');
+    await expect(fs.access(dir)).rejects.toThrow('ENOENT');
+    expect(calls[0]).toEqual(['gh', 'repo', 'clone', 'a/b', dir, '--', '--depth', '50']);
     // gh pr checkout breaks in shallow (implicitly single-branch) clones:
     // it cannot create tracking branches, so fetch refs/pull/N/head directly.
     expect(calls[1]).toEqual(['git', 'fetch', '--depth', '50', 'origin', 'pull/7/head:prwatch-pr']);
@@ -149,5 +156,19 @@ describe('GitHubForge', () => {
     ]);
     expect(calls[0].join(' ')).toContain('since=2026-07-22T00:00:00.000Z');
     expect(calls[0]).toContain('--paginate');
+  });
+});
+
+describe('ghProblem', () => {
+  const failing = (error: Error): Exec => async () => { throw error; };
+
+  it('is empty when gh is ready', async () => {
+    expect(await ghProblem(async () => ({ stdout: '' }))).toBeUndefined();
+  });
+
+  it('tells a missing gh from a signed-out one, because the fix is different', async () => {
+    const missing = Object.assign(new Error('spawn gh ENOENT'), { code: 'ENOENT' });
+    expect(await ghProblem(failing(missing))).toBe('gh is not installed → https://cli.github.com');
+    expect(await ghProblem(failing(new Error('gh exited 1')))).toBe('gh is not logged in → gh auth login');
   });
 });

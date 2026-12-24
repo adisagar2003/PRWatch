@@ -10,7 +10,63 @@
 | 4 | `prw daemon` shows its status in the terminal | none (bug fix) | [31](https://github.com/adisagar2003/PRWatch/pull/31) | Merged. CI passed. | A fake `gh`, a fake agent and a local Git repo can test a full review with no login. |
 | 5 | The watcher waits for a missing agent and does not give up on PRs | none (bug fix) | [32](https://github.com/adisagar2003/PRWatch/pull/32) | Merged. CI passed. | The fake full review found it at once. |
 | 6 | Secrets in common formats are removed before PRWatch posts a comment | none (security fix) | [33](https://github.com/adisagar2003/PRWatch/pull/33) | Merged. CI passed. | Put a safety check at the one place that all output goes through. |
-| 7 | A signed-out agent does not use up the attempts of a PR | none (bug fix) | [34](https://github.com/adisagar2003/PRWatch/pull/34) | Merge when CI passes. | Test the real CLI first. `opencode` works with no login, so a check before the review would block valid users. |
+| 7 | A signed-out agent does not use up the attempts of a PR | none (bug fix) | [34](https://github.com/adisagar2003/PRWatch/pull/34) | Merged. CI passed. | Test the real CLI first. `opencode` works with no login, so a check before the review would block valid users. |
+| 8 | The first screen says what to fix: `gh` missing, `gh` signed out, or no agent | none (bug fix) | [35](https://github.com/adisagar2003/PRWatch/pull/35) | Merged. CI passed. | Start the app with nothing installed. The old advice named a command that the user did not have. |
+| 9 | Add any repo by name or GitHub link, also a team repo | none (bug fix) | [36](https://github.com/adisagar2003/PRWatch/pull/36) | Merged. CI passed. | Read the code around a small bug. The larger bug was next to it: team repos could not be added. |
+| 10 | PR text cannot leave its "untrusted" block in the review and chat prompts | none (security fix) | [37](https://github.com/adisagar2003/PRWatch/pull/37) | Merged. CI passed. | One prompt was already safe, and two were not. Use one shared function for a safety rule. |
+| 11 | The dashboard shows one message, not false zeros, when GitHub gives no data | none (bug fix) | [38](https://github.com/adisagar2003/PRWatch/pull/38) | Merged. CI passed. | Test the Retry button too. The server kept the failure for 60 seconds. |
+| 12 | A stop during a job no longer breaks the next run. The fake full review is now a test | none (bug fix) | [39](https://github.com/adisagar2003/PRWatch/pull/39) | Merged. CI passed. | Check that a "does not contain" test can fail. The first version read the wrong output. |
+| 13 | The terminal app names a repo that PRWatch cannot read, and the log reports it once | none (bug fix) | [40](https://github.com/adisagar2003/PRWatch/pull/40) | Merged. CI passed. | The app said that it watched the broken repo. Check what each screen says during a failure. |
+| 14 | Only one watcher runs at a time | none (bug fix) | [41](https://github.com/adisagar2003/PRWatch/pull/41) | Merged. CI passed. | The cycle 12 fix made this bug worse: the second watcher deleted the clone of the first. Before a delete, ask who else uses the folder. |
+| 15 | PRWatch waits when the agent is at its usage limit. Third playbook review | none (bug fix) | [42](https://github.com/adisagar2003/PRWatch/pull/42) | Merged. CI passed. | A small local server lets the real `codex` show its real error, with no login. |
+| 16 | The terminal app shows the true watcher status, and why it waits | none (bug fix) | [43](https://github.com/adisagar2003/PRWatch/pull/43) | Merged. CI passed. | Ask the running program for its status. Do not guess it from an old time. |
+| 17 | A posted comment does not notify people or teams. The full test covers chat | none (security fix) | [44](https://github.com/adisagar2003/PRWatch/pull/44) | Merged. CI passed. | Compare text rules with a real parser on random text. |
+| 18 | A very big PR gets a review. Before, it failed three times and was never reviewed | none (bug fix) | [45](https://github.com/adisagar2003/PRWatch/pull/45) | Merged. CI passed. | List the limits of each outside service, and test each limit. |
+| 19 | A small terminal shows every key and the whole welcome text | none (bug fix) | [46](https://github.com/adisagar2003/PRWatch/pull/46) | Merged. CI passed. | Look at the picture before you trust a passing test. The first fix passed, but a letter was still missing. |
+| 20 | `r` and then Enter opens "add a repo", and does not remove a repo. Long repo lists scroll. Fourth playbook review | none (bug fix) | [47](https://github.com/adisagar2003/PRWatch/pull/47) | Merged. CI passed. | Press Enter on each screen without reading it. The first choice must be safe. |
+| 21 | The background service can be turned off, and works when PATH has a space (WSL) | none (bug fix) | [48](https://github.com/adisagar2003/PRWatch/pull/48) | Merged. CI passed. | Use the real parser of a file format. `systemd-analyze verify` found the first bug, and also a mistake in my fix. |
+| 22 | A short review is posted, and a fenced review does not show as code | none (bug fix) | [49](https://github.com/adisagar2003/PRWatch/pull/49) | Merged. CI passed. | Send many kinds of agent output through the real watcher. The good case passed; three other kinds lost or spoiled a paid review. |
+| 23 | The dashboard loads many repos faster, and says what is broken | none (bug fix) | [50](https://github.com/adisagar2003/PRWatch/pull/50) | Merged. CI passed. | Test with 8 repos, not 1. Slow loading does not show with one repo. |
+| 24 | The agent sees the right diff when a PR does not target the default branch, or is old | none (bug fix) | [51](https://github.com/adisagar2003/PRWatch/pull/51) | Merged. CI passed. | Run the commands that a prompt gives. The fake repo had no default branch, so the full test could not show this bug. |
+| 25 | "Update branch" or a rebase does not start a new paid review. Fifth playbook review | none (bug fix) | [52](https://github.com/adisagar2003/PRWatch/pull/52) | Merged. CI passed. | List what a user does on GitHub, and count the agent runs for each action. |
+| 26 | A re-review after "Update branch" or a rebase gets only the new work | none (bug fix) | [53](https://github.com/adisagar2003/PRWatch/pull/53) | Merge when CI passes. | Git can do this work: `git merge-tree` puts the old version on the new base branch. |
+
+## Review after cycle 25
+
+| Found | Evidence | Playbook change |
+|---|---|---|
+| A fake that is too simple hides bugs. | Cycle 24: the fake repo had no default branch, and all tests passed. Cycle 23: slow loading showed only with 8 repos. | Make each fake like the real thing: default branch, other target branches, many repos. |
+| The largest review bugs were in what the agent gets and gives. | Cycles 22, 24 and 25: lost short reviews, a wrong diff, and paid reviews with no new work. | Run the commands in the prompt, and count the agent runs. |
+| A real parser finds mistakes in a fix. | Cycle 21: `systemd-analyze verify` found a wrong escape that my own test accepted. | Check a generated file with its real parser. |
+| It is cheaper to avoid a conflict than to update an open PR. | Cycles 18, 22 and 24: a different place for the change kept PR 26 clean. No open PR needed an update since cycle 15. | Move the change first. Update the open PR only if that is not possible. |
+
+## Review after cycle 20
+
+| Found | Evidence | Playbook change |
+|---|---|---|
+| A passing test can miss a visible problem. | Cycle 19: the first fix passed, but the picture showed a missing letter. | Look at each picture before the PR. Test the whole text, not a part. |
+| The planned small fix was not the most useful work. | Cycles 17 and 18: reading the code first found public notifications and big PRs that got no review. | Before a cosmetic fix, read one part of the code for outside limits and unsafe defaults. |
+| The place of a fix matters. | Cycle 18: the first version conflicted with PR 26, and PR 26 still had the bug. | Put a fix where all callers use it. |
+| Slow test steps cost time in each run. | Cycle 18: 60 `git commit` calls took 5 seconds. `git fast-import` took less than 1. | Measure a slow test before you accept it. |
+| One rule said the same thing two times. | "While the app flags PR waits, work on bugs" repeats the order in step 2 and the flags table. | Removed. |
+
+## Review after cycle 15
+
+| Found | Evidence | Playbook change |
+|---|---|---|
+| A fix can make another bug worse. | Cycle 12 added a delete. In cycle 14, that delete broke a second watcher's review. | Before you add a delete or a retry, find who else uses the same data. |
+| A new test can pass or fail for the wrong reason. | Cycle 12 first read the wrong output. Cycle 14 needed a comparison with the old code. | Read why the new test fails before you write the fix. |
+| Real programs show what fakes cannot. | Cycle 15: the real `codex` uses a curly apostrophe and prints the error two times. | Use the real CLI with a local server. |
+| The step "flag on and off" was not used. | Cycles 2 to 15 had no new app flag, because PR 27 waits. | Do that step only for a change that has a flag. |
+
+## Review after cycle 10
+
+| Found | Evidence | Playbook change |
+|---|---|---|
+| Two methods find different problems. | Use of the app found cycles 7 to 9. Reading where PR text goes found cycles 6 and 10. | Use both. For security, follow the PR text. |
+| A merge can break an open PR. | PRs 32 and 34 each made PR 26 conflict. | Check before the merge, and update the open PR in the same cycle. |
+| The fake full review is the most useful tool, but it is not in the repo. | Cycles 4 to 7 and 10 used it. It is lost if the container stops. | Next: add it to the repo and to CI. |
+| Shell quoting in test scripts gives false starts. | Cycle 10: the first replay sent bad JSON. | Check that the "before" run shows the bug. |
 
 ## Review after cycle 5
 
@@ -26,4 +82,4 @@
 - Security: conflict resolution also loads settings from the PR checkout (automatic pushes, so the owner decides).
 - Review quality: a second pass that tries to disprove each finding (uses more agent calls, so the owner decides).
 - Bug: after 3 failed reviews, a PR is never reviewed again, even after a new push (stored data, so the owner decides).
-- Tests: add the fake full review to CI.
+- Ease of use: with security checks off (the default), no PR is ever "Ready" in the dashboard. The README and a test say that this is intended, so the owner decides.

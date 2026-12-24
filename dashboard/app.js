@@ -891,6 +891,19 @@ function details() {
   );
 }
 
+/** No numbers without data: a zero here would look like a real count. */
+function unavailable() {
+  const repos = s.repo ? [s.repo] : data.repos;
+  if (!repos.every((repo) => data.failed?.includes(repo))) return '';
+  return (
+    '<div class="content solo"><div class="empty unavailable" role="alert"><b>' +
+    esc(data.problem ? 'First, fix this: ' + data.problem : 'No data from GitHub') +
+    '</b>' +
+    btn('refresh', ic('refresh') + 'Retry', 'softbutton primary') +
+    '</div></div>'
+  );
+}
+
 function draw() {
   resize?.disconnect();
   pinned = -1;
@@ -899,14 +912,24 @@ function draw() {
     .map((msg) => '<div class="notice" role="alert">' + esc(msg) + '</div>')
     .join('');
   if (!data) {
-    el.innerHTML = warnings + btn('refresh', 'Retry', 'softbutton');
+    el.innerHTML =
+      '<div class="content solo"><div class="empty unavailable" role="alert"><b>' +
+      esc(error) +
+      '</b>' +
+      btn('refresh', ic('refresh') + 'Retry', 'softbutton primary') +
+      '</div></div>';
     return;
   }
+  const main = () => {
+    const page = overview();
+    // Review jobs come from this computer, not from GitHub.
+    return s.section === 3 ? page : unavailable() || page;
+  };
   const content = !data.repos.length
     ? '<div class="empty">Run prw and press r to add a repository.</div>'
     : s.selected
       ? details()
-      : overview();
+      : main();
   el.innerHTML =
     '<div class="shell">' +
     sidebar() +
@@ -944,17 +967,17 @@ async function refresh() {
   const started = revision;
   fetching = true;
   try {
-    const response = await fetch('api');
-    if (!response.ok) throw new Error();
+    const response = await fetch('api').catch(() => {
+      throw new Error('The dashboard stopped. Run prw dashboard, then open the new link.');
+    });
+    if (!response.ok) throw new Error(await response.text());
     const next = await response.json();
     if (s.selected || started !== revision || settingsOpen()) return;
     data = next;
     if (!data.repos.includes(s.repo)) s.repo = '';
     error = '';
-  } catch {
-    error =
-      'Refresh failed. Check prw dashboard and your configuration.' +
-      (data ? ' Showing the last snapshot.' : '');
+  } catch (err) {
+    error = err.message + (data ? ' This page shows old data.' : '');
   } finally {
     fetching = false;
   }
