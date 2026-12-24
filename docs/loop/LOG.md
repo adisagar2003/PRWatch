@@ -37,7 +37,18 @@
 | 31 | A PR title, a file name or agent text cannot send control codes to the terminal, or add a false log entry | none (security fix) | [58](https://github.com/adisagar2003/PRWatch/pull/58) | Merged. CI passed. | A fix in one place is not sufficient. `prw daemon` removed these codes, but `prw` did not. Fix where the text is read and written. |
 | 32 | Other users of the same computer cannot read the code, logs and reviews of private repos | none (security fix) | [59](https://github.com/adisagar2003/PRWatch/pull/59) | Merged. CI passed. Only file permissions change, not the stored data. | Test access as a real second user. Set a private default one time, not for each file. |
 | 33 | With security on, a PR cannot hide instructions for the agent behind an unusual file name | none (security fix) | [60](https://github.com/adisagar2003/PRWatch/pull/60) | Merged. CI passed. | When a security check compares names, test each way to write the same name: other languages, quotes, renames, links, upper and lower case. |
-| 34 | Non-English text and emoji stay correct in long reviews, diffs and PR lists | none (bug fix) | [61](https://github.com/adisagar2003/PRWatch/pull/61) | Merge when CI passes. | Test with other languages and with more than 64 KB of text. English and short text hide this bug. |
+| 34 | Non-English text and emoji stay correct in long reviews, diffs and PR lists | none (bug fix) | [61](https://github.com/adisagar2003/PRWatch/pull/61) | Merged. CI passed. | Test with other languages and with more than 64 KB of text. English and short text hide this bug. |
+| 35 | A re-review gets the earlier reviews, so the agent can say what is fixed and what is still open. Seventh playbook review | none (bug fix: the prompt named a review that the agent did not have) | [62](https://github.com/adisagar2003/PRWatch/pull/62) | Merge when CI passes. | Compare what the app and the website promise with what the code does. |
+
+## Review after cycle 35
+
+| Found | Evidence | Playbook change |
+|---|---|---|
+| The security rule works. | It is new since cycle 30. Cycles 31, 32 and 33 each found a real security problem. | Keep it. |
+| Normal test data hides problems. | Cycles 31 to 34: control codes, a second user, unusual file names, and other languages each showed a bug. | List the unusual inputs before the test. |
+| One way around a check often means more ways. | Cycle 33: the first bug was a non-English name. A search for more found renames, binary files, links and letter case. | After you find one way, look for more before you write the fix. |
+| Promises in text can be false. | Cycle 35: the prompt said "earlier review", and the website shows a checked fix. The agent got neither. | Compare the text with the code. |
+| A browser script waited 30 seconds for a page that it did not know. | Cycle 35. | Limit each browser wait to 4 seconds. |
 
 ## Review after cycle 30
 
@@ -104,3 +115,5 @@
 - Bug: remove a repo and add it again later, and all PRs from the time between get a paid review. Found by reading the code (stored data, so the owner decides).
 - New feature: `prw review <PR link>` for a PR that was open before (behind a flag, so it waits for PR 27).
 - Security: the conflict job runs `git commit` and `git push` after the agent. An agent that can write in `.git` could add a Git hook that then runs. This is about automatic pushes, so the owner decides.
+- Paid reviews: a draft PR gets a review, and again after each push. Many tools skip drafts. A new setting needs a flag, so it waits for PR 27.
+- Bug: if PRWatch stops during a save, `config.json.tmp` stays, and each later save fails. Found by reading the code. Rare.

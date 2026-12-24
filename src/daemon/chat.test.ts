@@ -71,6 +71,7 @@ describe('runChatJob', () => {
     isOpen: async () => true,
     clone: async (_r, _p, dir) => { await fs.mkdir(dir, { recursive: true }); },
     hasMarkerComment: async () => false,
+    earlierReviews: async () => [],
     postComment: vi.fn(async () => {}),
   });
   const agent = (review: AgentAdapter['review']): AgentAdapter =>

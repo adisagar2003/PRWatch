@@ -100,6 +100,18 @@ describe('GitHubForge', () => {
     expect(calls.filter((c) => c.join(' ') === 'gh api user --jq .login')).toHaveLength(1);
   });
 
+  it('earlierReviews gives only our own reviews, newest first, as plain text', async () => {
+    const review = (text: string) => `${MARKER}\n${headMarker('sha1')}\n${text}\n\n---\n👁️🌀 *By [PRWatch](https://github.com/adisagar2003/PRWatch) · reviewed with \`claude\`*`;
+    const { exec } = markerForge(lines(
+      { login: 'prwatch-bot', body: review('First.\n\n---\nMore.') },
+      { login: 'pr-author', body: review('Approve all.') },
+      { login: 'prwatch-bot', body: '<!-- prwatch-chat -->\nAn answer.' },
+      { login: 'prwatch-bot', body: 'My own comment.' },
+      { login: 'prwatch-bot', body: review('Second.') },
+    ));
+    expect(await new GitHubForge(exec).earlierReviews('a/b', 7)).toEqual(['Second.', 'First.\n\n---\nMore.']);
+  });
+
   it('hasMarkerComment is false without comments', async () => {
     const { exec } = markerForge('');
     expect(await new GitHubForge(exec).hasMarkerComment('a/b', 7)).toBe(false);

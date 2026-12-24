@@ -41,6 +41,7 @@ function fakeForge(prs: PR[]): ForgeAdapter {
       return prs.find((p) => p.number === n)!.headSha;
     },
     hasMarkerComment: async () => false,
+    earlierReviews: async () => [],
     postComment: vi.fn(async () => {}),
   };
 }

@@ -32,7 +32,10 @@ Flags are off by default. Remove a flag only after the owner approves the featur
 - To test an agent error, use the real CLI with a temporary home folder and a local server that sends the error. Do not use a real login.
 - Use one git worktree for each branch, and one temporary folder for each test run.
 - If a test takes more than a few seconds, measure it. Test the whole text on a screen, not a part of it.
-- Test the watcher with `src/daemon/full-review.test.ts`: a fake `gh`, a fake agent and a local Git repo. No login is necessary. Add a case there for each watcher bug. Make the fake like real GitHub: a default branch, other target branches, many repos. Test data must be possible in the real app. Also use other languages, emoji and long text.
+- Test the watcher with `src/daemon/full-review.test.ts`: a fake `gh`, a fake agent and a local Git repo. No login is necessary. Add a case there for each watcher bug. Make the fake like real GitHub: a default branch, other target branches, many repos. Test data must be possible in the real app. Also use unusual input: other languages, emoji, long text, control codes, links and renamed files.
+- After you find one way around a security check, look for more before you write the fix.
+- Compare what the prompts, the README and the website promise with what the code does.
+- Limit each browser wait to 4 seconds.
 - Check a generated file with its real parser.
 - A test must wait for the result, not for a fixed time. If CI fails, find the cause before you run it again.
 - `kills the whole process tree on timeout` can fail in the cloud container, but passes in CI. Do not change the test.

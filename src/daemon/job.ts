@@ -7,7 +7,7 @@ import { AgentUnavailableError, type AgentAdapter } from '../agents/index.js';
 import type { ReviewProfile } from '../config.js';
 import { onNewBase, sameChange } from './git.js';
 import { resolveRubric } from '../rubric.js';
-import { buildPrompt, reReviewNote, lineCommentsNote } from '../prompt.js';
+import { buildPrompt, earlierReviewsNote, reReviewNote, lineCommentsNote } from '../prompt.js';
 import { resolveLearnings } from '../learnings.js';
 import { splitReview, commentableLines, keepInDiff, formatCommentBody, type AgentLineComment } from '../review-comments.js';
 import { MARKER, headMarker } from '../forge/github.js';
@@ -109,11 +109,19 @@ export async function runReviewJob(
       log(`security ${repo}#${pr.number} at ${head.slice(0, 7)}: ${evidence.verdict}`);
       securitySection = markdown + '\n\n---\n\n';
     }
+    let earlier = '';
+    if (sinceSha !== undefined) {
+      try {
+        earlier = earlierReviewsNote(await forge.earlierReviews(repo, pr.number));
+      } catch (e) {
+        log(`${repo}#${pr.number}: could not read the earlier reviews: ${(e as Error).message}`);
+      }
+    }
     const rubric = await resolveRubric(dir);
     const reviewed = sinceSha === undefined ? undefined : await onNewBase(dir, sinceSha);
     const prompt = buildPrompt(rubric, repo, pr, profile, await resolveLearnings(dir)) + (sinceSha ? reReviewNote(sinceSha, reviewed) : '')
       + (lineComments ? lineCommentsNote() : '');
-    const raw = (await agent.review({ cwd: dir, prompt, timeoutMs })).trim();
+    const raw = (await agent.review({ cwd: dir, prompt: prompt + earlier, timeoutMs })).trim();
     const { summary, comments, error, listed } = splitReview(raw);
     if (error) log(`${repo}#${pr.number}: ${error}`);
     let output = summary;
