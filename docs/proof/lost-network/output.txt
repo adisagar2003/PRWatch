@@ -1,0 +1,65 @@
+Real watcher. The fake gh gives a "no network" error.
+
+=== BEFORE (main) ===
+
+1. The network stops for a moment while PRWatch posts the review. Two polls.
+
+23:20:35 reviewing sample/atlas#42 "Make retries configurable" with claude
+23:20:35 FAILED sample/atlas#42: gh exited 1: error connecting to api.github.com
+  check your internet connection or https://githubstatus.com
+23:20:35 reviewing sample/atlas#42 "Make retries configurable" with claude
+23:20:36 posted review for sample/atlas#42
+
+Reviews on the PR: 1
+Agent runs (paid): 2
+PRWatch gave up on this PR: no
+
+2. The network is away for the first four polls, when PRWatch gets the code. Five polls.
+
+23:20:36 reviewing sample/atlas#42 "Make retries configurable" with claude
+23:20:36 FAILED sample/atlas#42: gh exited 1: error connecting to api.github.com
+  check your internet connection or https://githubstatus.com
+23:20:36 reviewing sample/atlas#42 "Make retries configurable" with claude
+23:20:36 FAILED sample/atlas#42: gh exited 1: error connecting to api.github.com
+  check your internet connection or https://githubstatus.com
+23:20:37 reviewing sample/atlas#42 "Make retries configurable" with claude
+23:20:37 FAILED sample/atlas#42: gh exited 1: error connecting to api.github.com
+  check your internet connection or https://githubstatus.com
+
+Reviews on the PR: 0
+Agent runs (paid): 0
+PRWatch gave up on this PR: yes
+
+
+=== AFTER (this PR) ===
+
+1. The network stops for a moment while PRWatch posts the review. Two polls.
+
+23:20:35 reviewing sample/atlas#42 "Make retries configurable" with claude
+23:20:40 posted review for sample/atlas#42
+
+Reviews on the PR: 1
+Agent runs (paid): 1
+PRWatch gave up on this PR: no
+
+2. The network is away for the first four polls, when PRWatch gets the code. Five polls.
+
+23:20:41 reviewing sample/atlas#42 "Make retries configurable" with claude
+23:20:41 waiting for GitHub, will retry sample/atlas#42: gh exited 1: error connecting to api.github.com
+  check your internet connection or https://githubstatus.com
+23:20:41 reviewing sample/atlas#42 "Make retries configurable" with claude
+23:20:41 waiting for GitHub, will retry sample/atlas#42: gh exited 1: error connecting to api.github.com
+  check your internet connection or https://githubstatus.com
+23:20:41 reviewing sample/atlas#42 "Make retries configurable" with claude
+23:20:41 waiting for GitHub, will retry sample/atlas#42: gh exited 1: error connecting to api.github.com
+  check your internet connection or https://githubstatus.com
+23:20:42 reviewing sample/atlas#42 "Make retries configurable" with claude
+23:20:42 waiting for GitHub, will retry sample/atlas#42: gh exited 1: error connecting to api.github.com
+  check your internet connection or https://githubstatus.com
+23:20:42 reviewing sample/atlas#42 "Make retries configurable" with claude
+23:20:42 posted review for sample/atlas#42
+
+Reviews on the PR: 1
+Agent runs (paid): 1
+PRWatch gave up on this PR: no
+

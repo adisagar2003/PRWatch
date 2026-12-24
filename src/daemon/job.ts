@@ -11,8 +11,10 @@ import { buildPrompt, earlierReviewsNote, reReviewNote, lineCommentsNote } from 
 import { resolveLearnings } from '../learnings.js';
 import { splitReview, commentableLines, keepInDiff, formatCommentBody, type AgentLineComment } from '../review-comments.js';
 import { MARKER, headMarker } from '../forge/github.js';
+import { isOffline, whenOnline } from './offline.js';
 
-export type JobResult = 'posted' | 'skipped-existing' | 'skipped-closed' | 'failed';
+/** offline = GitHub was not reachable, and no agent ran yet. */
+export type JobResult = 'posted' | 'skipped-existing' | 'skipped-closed' | 'failed' | 'offline';
 
 export interface JobDeps {
   forge: ForgeAdapter;
@@ -26,6 +28,8 @@ export interface JobDeps {
   lineComments?: boolean;
   security?: SecurityMode;
   onSecurity?: (evidence: SecurityEvidence) => void;
+  /** Replaced in tests. */
+  waitsMs?: number[];
 }
 
 const MIN_OUTPUT_CHARS = 50;
@@ -63,9 +67,14 @@ async function postLineComments(
 export async function runReviewJob(
   deps: JobDeps, repo: string, pr: PR, sinceSha?: string,
 ): Promise<JobResult> {
-  const { forge, agent, cacheRoot, timeoutMs, log, profile, lineComments = false } = deps;
+  const { forge, cacheRoot, timeoutMs, log, profile, lineComments = false } = deps;
 
   const dir = path.join(cacheRoot, `${repo.replace('/', '-')}-${pr.number}`);
+  let agentRan = false;
+  const agent: AgentAdapter = {
+    ...deps.agent,
+    review: (o) => { agentRan = true; return deps.agent.review(o); },
+  };
 
   try {
     if (!(await forge.isOpen(repo, pr.number))) {
@@ -133,15 +142,21 @@ export async function runReviewJob(
       output = [summary, comments.map((c) => `- \`${c.path}:${c.line}\` ${c.body.trim().replace(/\s+/g, ' ')}`).join('\n')]
         .filter(Boolean).join('\n\n');
     }
-    if (!(await forge.isOpen(repo, pr.number))) {
+    if (!(await whenOnline(() => forge.isOpen(repo, pr.number), deps.waitsMs))) {
       log(`skip ${repo}#${pr.number}: closed or merged while the review ran`);
       return 'skipped-closed';
     }
     const heading = sinceSha ? `**🔁 Re-review** — changes since \`${sinceSha.slice(0, 7)}\`\n\n` : '';
-    await forge.postComment(
-      repo, pr.number,
-      `${MARKER}\n${headMarker(head)}\n${heading}${securitySection}${output}${attribution(agent.name)}`,
-    );
+    let tried = false;
+    await whenOnline(async () => {
+      // The network can also stop after GitHub got the comment.
+      if (tried && await forge.hasMarkerComment(repo, pr.number, headMarker(head))) return;
+      tried = true;
+      await forge.postComment(
+        repo, pr.number,
+        `${MARKER}\n${headMarker(head)}\n${heading}${securitySection}${output}${attribution(agent.name)}`,
+      );
+    }, deps.waitsMs);
     log(`posted review for ${repo}#${pr.number}${sinceSha ? ` (re-review since ${sinceSha.slice(0, 7)})` : ''}`);
     if (lineComments && comments.length > 0) {
       await postLineComments(forge, repo, pr, head, comments, log);
@@ -149,6 +164,10 @@ export async function runReviewJob(
     return 'posted';
   } catch (e) {
     if (e instanceof AgentUnavailableError) throw e; // Not the PR's fault, so it must not count as a failure.
+    if (!agentRan && isOffline(e)) {
+      log(`waiting for GitHub, will retry ${repo}#${pr.number}: ${(e as Error).message}`);
+      return 'offline';
+    }
     log(`FAILED ${repo}#${pr.number}: ${(e as Error).message}`);
     return 'failed';
   } finally {

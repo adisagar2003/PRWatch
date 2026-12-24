@@ -91,6 +91,11 @@ async function runTick(deps: TickDeps): Promise<void> {
           lineComments: config.lineComments, security: config.security,
           onSecurity: (result) => { security = result; } }, repo, pr, sinceSha,
       );
+      if (result === 'offline') {
+        state.active = null;
+        await saveState(state);
+        continue;
+      }
       const outcome = result === 'skipped-existing' || result === 'skipped-closed' ? 'skipped' : result;
       finishJob(deps, repo, pr, 'review', rereview, started, outcome, security);
       if (result === 'failed') {
