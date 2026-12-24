@@ -368,7 +368,10 @@ html[data-theme=dark]{color-scheme:dark}
 #pw-overview .pw .health .pname{display:none}
 #pw-overview .pw .health .healthrow{gap:10px}
 #pw-overview .pw .health .segments i{height:5px}
-#pw-overview .pw .job{border-top:1px solid var(--rule);padding:12px 0}
+#pw-overview .pw .job{border-top:1px solid var(--rule);padding:12px 0;gap:16px;flex-wrap:nowrap;align-items:flex-start;color:inherit;text-decoration:none}
+#pw-overview .pw .job:hover b{text-decoration:underline}
+#pw-overview .pw .job .push{flex:none}
+#pw-overview .pw .job .what{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
 @container(max-width:900px){
  #pw-overview .pw .app{--gap:12px;--unit:18px}
  #pw-overview .pw .health.panel{gap:6px}

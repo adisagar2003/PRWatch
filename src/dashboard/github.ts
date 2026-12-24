@@ -1,12 +1,13 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { ghProblem } from '../forge/github.js';
-import { parseLog, tailLog } from '../daemon/log.js';
+import { parseLog, tailLog, type LogEntry } from '../daemon/log.js';
 import { checkedRecently, watcherRuns } from '../daemon/one-watcher.js';
 import { pollProblem } from '../daemon/repo-problem.js';
 import { runCommand } from '../run-command.js';
 import { loadConfig } from '../config.js';
 import { loadState } from '../state.js';
+import { jobReason } from './jobs.js';
 import { summarize, type Pull } from './model.js';
 
 const exec = promisify(execFile);
@@ -104,12 +105,14 @@ export function mergedRow(repo: string, pr: Merge) {
 const NO_REVIEWS = 'New PRs get no review now. ';
 
 /** Why new PRs get no review, or undefined when the watcher works. */
-async function noReviews(lastTickAt: string | null, pollIntervalMinutes: number): Promise<string | undefined> {
+async function noReviews(
+  lastTickAt: string | null, pollIntervalMinutes: number, entries: LogEntry[],
+): Promise<string | undefined> {
   const up = await watcherRuns();
   if (!up && !checkedRecently(lastTickAt, pollIntervalMinutes, new Date())) {
     return NO_REVIEWS + 'Start the watcher: prw daemon';
   }
-  const problem = up && pollProblem(parseLog(await tailLog(1000)));
+  const problem = up && pollProblem(entries);
   return problem ? NO_REVIEWS + 'First, fix this: ' + problem : undefined;
 }
 
@@ -152,7 +155,8 @@ export async function snapshot() {
   const problem = failed.length ? await ghProblem() : undefined;
   // One message about gh is enough. Without one, the repo itself is the likely cause.
   if (!problem) warnings.push(...failed.map((repo) => repo + ' · Could not load. Check the repo name and your access.'));
-  const stopped = await noReviews(local.lastTickAt, config.pollIntervalMinutes);
+  const entries = parseLog(await tailLog(1000));
+  const stopped = await noReviews(local.lastTickAt, config.pollIntervalMinutes, entries);
   return {
     ...(stopped ? { noReviews: stopped } : {}),
     ...(failed.length ? { failed, ...(problem ? { problem } : {}) } : {}),
@@ -162,7 +166,10 @@ export async function snapshot() {
     warnings,
     jobs: (local.history ?? [])
       .filter((job) => repos.includes(job.repo) && job.kind === 'review')
-      .map(({ repo, pr, at, outcome, durationMs }) => ({ repo, pr, at, outcome, durationMs })),
+      .map((job) => {
+        const { repo, pr, title, at, outcome, durationMs } = job;
+        return { repo, pr, title, at, outcome, durationMs, reason: jobReason(entries, job) };
+      }),
     mode: config.security,
     at: new Date().toISOString(),
     lastTick: local.lastTickAt,

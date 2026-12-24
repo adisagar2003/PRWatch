@@ -32,7 +32,18 @@
 | 26 | A re-review after "Update branch" or a rebase gets only the new work | none (bug fix) | [53](https://github.com/adisagar2003/PRWatch/pull/53) | Merged. CI passed. | Git can do this work: `git merge-tree` puts the old version on the new base branch. |
 | 27 | A PR that is opened directly after its repo is added gets a review. The watcher says when older PRs get none | none (bug fix) | [54](https://github.com/adisagar2003/PRWatch/pull/54) | Merged. CI passed. | Test what a new user has: a PR that is already open, and a watcher that already runs. |
 | 28 | The dashboard says when new PRs get no review, and what to do | none (bug fix: a green dot showed also with no watcher) | [55](https://github.com/adisagar2003/PRWatch/pull/55) | Merged. CI passed. | A green status must check the real thing. Also test a page while the other part of the app is stopped. |
-| 29 | A PR page in the dashboard shows what PRWatch did with the PR | none (bug fix: "Review: No decision" was wrong for a user) | [56](https://github.com/adisagar2003/PRWatch/pull/56) | Merge when CI passes. | On each page, ask: does it answer the first question of a user? Here: did PRWatch review this PR? |
+| 29 | A PR page in the dashboard shows what PRWatch did with the PR | none (bug fix: "Review: No decision" was wrong for a user) | [56](https://github.com/adisagar2003/PRWatch/pull/56) | Merged. The first CI run failed: a terminal app test waited a fixed time for a saved file. Fixed in the same PR. | On each page, ask: does it answer the first question of a user? Here: did PRWatch review this PR? |
+| 30 | The Review jobs page shows the title, a link, and why a job failed or was skipped. Sixth playbook review | none (bug fix: "failed" gave no reason) | [57](https://github.com/adisagar2003/PRWatch/pull/57) | Merge when CI passes. | The answer was already in the log. Look for data that the app has but does not show. |
+
+## Review after cycle 30
+
+| Found | Evidence | Playbook change |
+|---|---|---|
+| No cycle looked for security problems for a long time. | The last security fix was cycle 17. The order says "security first", but bugs from normal use always came first. | At least one of each five cycles starts with a security check. Cycle 31 is the first. |
+| The app was silent when it did nothing. | Cycles 27, 28 and 29: a lost PR, a green dot with no watcher, and a hidden failure. | On each page, check that it says what happened and what to do. |
+| My own test data was wrong two times. | Cycle 27: `head` hid the output. Cycle 29: a PR with no review had a security result. | Test data must be possible in the real app. |
+| A fixed wait fails on a slow computer. | Cycle 29: CI failed. A slow save gave the same error, and found four more weak tests. | Added in cycle 29: wait for the result. |
+| One rule did not help. | "Before a cosmetic fix, read one part of the code" was not used after cycle 24. | Replaced by the security rule. |
 
 ## Review after cycle 25
 
@@ -88,4 +99,3 @@
 - Ease of use: with security checks off (the default), no PR is ever "Ready" in the dashboard. The README and a test say that this is intended, so the owner decides.
 - Bug: remove a repo and add it again later, and all PRs from the time between get a paid review. Found by reading the code (stored data, so the owner decides).
 - New feature: `prw review <PR link>` for a PR that was open before (behind a flag, so it waits for PR 27).
-- Ease of use: a row on the Review jobs page has no title, no link and no reason for a failure.

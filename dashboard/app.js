@@ -99,6 +99,8 @@ const pct = (a, b, volume) => {
   );
 };
 const shortRepo = (r) => r.split('/').at(-1);
+const prUrl = (repo, number) =>
+  'https://github.com/' + repo.split('/').map(encodeURIComponent).join('/') + '/pull/' + encodeURIComponent(number);
 const legend = (counts, numbers = false) =>
   counts
     .map(
@@ -252,19 +254,25 @@ function jobList() {
     (jobs
       .map(
         (p) =>
-          '<div class="job row"><span class="mono">' +
-          date(p.at) +
-          '</span>' +
-          esc(p.repo) +
+          '<a class="job row" rel="noreferrer" target="_blank" href="' +
+          prUrl(p.repo, p.pr) +
+          '"><span class="what"><b>' +
+          esc(p.title) +
+          '</b><span class="dim small">' +
+          esc(shortRepo(p.repo)) +
           ' #' +
           esc(p.pr) +
-          '<span class="push dim">' +
+          ' · ' +
+          age(p.at) +
+          ' ago · took ' +
           Math.round(p.durationMs / 1000) +
-          's</span><span class="' +
-          (p.outcome === 'failed' ? 'rose' : 'dim') +
+          's</span>' +
+          (p.reason ? '<span class="small">' + esc(p.reason) + '</span>' : '') +
+          '</span><span class="push ' +
+          (p.outcome === 'failed' ? 'rose' : p.outcome === 'posted' ? 'green' : 'dim') +
           '">' +
-          esc(p.outcome) +
-          '</span></div>',
+          esc(p.outcome[0].toUpperCase() + p.outcome.slice(1)) +
+          '</span></a>',
       )
       .join('') || '<div class="empty">No review jobs recorded in this period</div>') +
     '</section>'
@@ -870,11 +878,7 @@ function evidence(p) {
 }
 function details() {
   const p = s.selected;
-  const link =
-    'https://github.com/' +
-    p.repo.split('/').map(encodeURIComponent).join('/') +
-    '/pull/' +
-    encodeURIComponent(p.number);
+  const link = prUrl(p.repo, p.number);
   return (
     '<div class="single"><div class="crumb">' +
     btn('back', ic('back') + 'Back to overview', 'quiet') +
