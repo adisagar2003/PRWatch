@@ -531,6 +531,35 @@ it('reviews again without a failure after a stop in the middle of a review', asy
   expect(await comments()).toHaveLength(1);
 }, 60_000);
 
+describe('when the network is lost', () => {
+  /** gh works, but calls that contain `text` fail the first `times` times. */
+  const breakGh = (text: string, times: number) => script('gh', `
+const fs0 = require('node:fs'), count = ${JSON.stringify(path.join(dir, 'broken.txt'))};
+const n = fs0.existsSync(count) ? Number(fs0.readFileSync(count, 'utf8')) : 0;
+if (process.argv.slice(2).join(' ').startsWith(${JSON.stringify(text)}) && n < ${times}) {
+  fs0.writeFileSync(count, String(n + 1));
+  console.error('error connecting to api.github.com\\ncheck your internet connection or https://githubstatus.com');
+  process.exit(1);
+}
+${GH}`);
+  const agentRuns = async () => (await fs.readFile(path.join(dir, 'runs.txt'), 'utf8').catch(() => '')).length;
+  beforeEach(() => script('claude', `require('node:fs').appendFileSync(${JSON.stringify(path.join(dir, 'runs.txt'))}, 'x'); console.log(${JSON.stringify(REVIEW)});`));
+
+  it('posts the review when the network is back, and does not pay for a second one', async () => {
+    await breakGh('pr comment', 1);
+    await pollOnce();
+    expect(await comments()).toHaveLength(1);
+    expect(await agentRuns()).toBe(1);
+  }, 60_000);
+
+  it('does not give up on the PR when the clone fails many times', async () => {
+    await breakGh('repo clone', 4);
+    for (let i = 0; i < 5; i++) await pollOnce();
+    expect(await comments()).toHaveLength(1);
+    expect(await agentRuns()).toBe(1);
+  }, 60_000);
+});
+
 it('keeps the PR for later when the agent is signed out', async () => {
   await script('claude', "console.log('Not logged in · Please run /login'); process.exit(1);");
   start();

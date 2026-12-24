@@ -121,6 +121,45 @@ describe('runReviewJob: re-review', () => {
   });
 });
 
+describe('runReviewJob: GitHub is not reachable', () => {
+  const lost = () => new Error('gh exited 1: error connecting to api.github.com');
+  const run = async (forge: ForgeAdapter) => {
+    const review = vi.fn(async () => LONG_REVIEW);
+    const result = await runReviewJob({ ...deps(forge, fakeAgent(review)), waitsMs: [1, 1] }, 'a/b', pr);
+    return { result, agentRuns: review.mock.calls.length, posts: (forge.postComment as ReturnType<typeof vi.fn>).mock.calls.length };
+  };
+
+  it('waits for the next poll when the agent did not run yet', async () => {
+    expect(await run(fakeForge({ isOpen: async () => { throw lost(); } }))).toEqual({ result: 'offline', agentRuns: 0, posts: 0 });
+    expect(await run(fakeForge({ clone: async () => { throw lost(); } }))).toEqual({ result: 'offline', agentRuns: 0, posts: 0 });
+    expect((await run(fakeForge({ clone: async () => { throw new Error('gh exited 1: HTTP 404'); } }))).result).toBe('failed');
+  });
+
+  it('counts as failed after the agent ran, so a long outage cannot start paid reviews without end', async () => {
+    const postComment = vi.fn(async () => { throw lost(); });
+    expect(await run(fakeForge({ postComment }))).toEqual({ result: 'failed', agentRuns: 1, posts: 3 });
+  });
+
+  it('checks the PR again after the agent ran, also when the network needs some time', async () => {
+    const isOpen = vi.fn().mockResolvedValueOnce(true).mockRejectedValueOnce(lost()).mockResolvedValue(true);
+    expect(await run(fakeForge({ isOpen }))).toEqual({ result: 'posted', agentRuns: 1, posts: 1 });
+  });
+
+  it('does not post two times when GitHub got the comment but the answer was lost', async () => {
+    let stored = false;
+    const forge = fakeForge({
+      postComment: vi.fn(async () => { stored = true; throw lost(); }),
+      hasMarkerComment: async () => stored,
+    });
+    expect(await run(forge)).toEqual({ result: 'posted', agentRuns: 1, posts: 1 });
+  });
+
+  it('does not try again when GitHub refuses the comment', async () => {
+    const postComment = vi.fn(async () => { throw new Error('gh exited 1: HTTP 403'); });
+    expect(await run(fakeForge({ postComment }))).toEqual({ result: 'failed', agentRuns: 1, posts: 1 });
+  });
+});
+
 describe('runReviewJob: line comments', () => {
   const withComments = LONG_REVIEW + '\n\n```prwatch-comments\n' + JSON.stringify([
     { path: 'a.ts', line: 2, body: 'Rename', suggestion: 'const two = 2;' },
