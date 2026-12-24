@@ -36,7 +36,8 @@
 | 30 | The Review jobs page shows the title, a link, and why a job failed or was skipped. Sixth playbook review | none (bug fix: "failed" gave no reason) | [57](https://github.com/adisagar2003/PRWatch/pull/57) | Merged. CI passed. | The answer was already in the log. Look for data that the app has but does not show. |
 | 31 | A PR title, a file name or agent text cannot send control codes to the terminal, or add a false log entry | none (security fix) | [58](https://github.com/adisagar2003/PRWatch/pull/58) | Merged. CI passed. | A fix in one place is not sufficient. `prw daemon` removed these codes, but `prw` did not. Fix where the text is read and written. |
 | 32 | Other users of the same computer cannot read the code, logs and reviews of private repos | none (security fix) | [59](https://github.com/adisagar2003/PRWatch/pull/59) | Merged. CI passed. Only file permissions change, not the stored data. | Test access as a real second user. Set a private default one time, not for each file. |
-| 33 | With security on, a PR cannot hide instructions for the agent behind an unusual file name | none (security fix) | [60](https://github.com/adisagar2003/PRWatch/pull/60) | Merge when CI passes. | When a security check compares names, test each way to write the same name: other languages, quotes, renames, links, upper and lower case. |
+| 33 | With security on, a PR cannot hide instructions for the agent behind an unusual file name | none (security fix) | [60](https://github.com/adisagar2003/PRWatch/pull/60) | Merged. CI passed. | When a security check compares names, test each way to write the same name: other languages, quotes, renames, links, upper and lower case. |
+| 34 | Non-English text and emoji stay correct in long reviews, diffs and PR lists | none (bug fix) | [61](https://github.com/adisagar2003/PRWatch/pull/61) | Merge when CI passes. | Test with other languages and with more than 64 KB of text. English and short text hide this bug. |
 
 ## Review after cycle 30
 
@@ -103,4 +104,3 @@
 - Bug: remove a repo and add it again later, and all PRs from the time between get a paid review. Found by reading the code (stored data, so the owner decides).
 - New feature: `prw review <PR link>` for a PR that was open before (behind a flag, so it waits for PR 27).
 - Security: the conflict job runs `git commit` and `git push` after the agent. An agent that can write in `.git` could add a Git hook that then runs. This is about automatic pushes, so the owner decides.
-- Bug: non-English text and emoji can break (`�`) when `gh`, Git or the agent prints more than 64 KB. Proven with `runCommand`. Next.

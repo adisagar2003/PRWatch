@@ -164,6 +164,15 @@ it('with security on, the agent sees no instructions that the PR adds', async ()
   expect(/Seen: .*/.exec((await comments())[0])?.[0]).toBe('Seen: none');
 }, 60_000);
 
+it('posts a long review in another language with no broken characters', async () => {
+  const text = 'ログインページを修正する。✅ '.repeat(2000);
+  await script('claude', `process.stdout.write(${JSON.stringify(text)});`);
+  await pollOnce();
+  const [posted] = await comments();
+  expect(posted.match(/\ufffd/g)).toBeNull();
+  expect(posted).toContain(text.trim());
+}, 60_000);
+
 it('keeps code, reviews and logs private from other users of the computer', async () => {
   // An old version made these with open permissions.
   const home = path.join(dir, 'home');
