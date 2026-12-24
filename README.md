@@ -210,7 +210,7 @@ Watching a public repo means running your agent against untrusted input: the PR 
 
 prwatch fences the PR title/description inside `<untrusted-pr-content>` tags in the prompt sent to your agent, but this cannot prevent an agent from reading attacker-added files in the checkout itself — that mitigation must come from your agent's own permission model.
 
-Before PRWatch posts a comment, it removes secrets in common formats, such as private keys and GitHub, AWS or OpenAI tokens. It cannot find encoded or unusual secrets.
+Before PRWatch posts a comment, it removes secrets in common formats, such as private keys and GitHub, AWS, Google or OpenAI tokens. It also removes a random-looking value (16 characters or more) next to a name such as `password` or `token`. It cannot find encoded secrets, short passwords or passwords made of words.
 
 In a very big PR, PRWatch reads the first 20,000 characters of the description, and cuts the end of a comment that is too long for GitHub.
 
