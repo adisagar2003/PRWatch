@@ -19,13 +19,14 @@ const git = (...a) => execFileSync('git', a, { encoding: 'utf8' });
 const origin = path.join(dir, 'origin');
 const file = path.join(dir, 'comments.json');
 const comments = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
+const base = fs.existsSync(path.join(dir, 'base.txt')) ? fs.readFileSync(path.join(dir, 'base.txt'), 'utf8') : 'main';
 const sha = (ref) => git('-C', origin, 'rev-parse', ref).trim();
 if (all === 'auth status') process.exit(0);
 else if (all.startsWith('api user')) console.log('me');
 else if (all.includes('pulls?state=open')) console.log(JSON.stringify([{
   number: 42, title: 'Make retries configurable', body: fs.existsSync(path.join(dir, 'body.txt')) ? fs.readFileSync(path.join(dir, 'body.txt'), 'utf8') : '', created_at: '2099-01-01T00:00:00Z', user: { login: 'dev' },
   head: { ref: 'retries', sha: sha('refs/pull/42/head'), repo: { full_name: 'sample/atlas' } },
-  base: { ref: 'main', sha: sha('main') },
+  base: { ref: base, sha: sha(base) },
 }]));
 else if (all.endsWith('pulls/42')) console.log(JSON.stringify({ state: 'open', mergeable: true }));
 else if (all.includes('pulls/42/reviews')) {
@@ -68,6 +69,7 @@ async function push(text: string) {
   await fs.writeFile(path.join(dir, 'origin', 'retry.js'), text);
   git('commit', '-qam', 'change');
   git('update-ref', 'refs/pull/42/head', 'HEAD');
+  git('checkout', '-q', 'main'); // The default branch, as on GitHub.
 }
 
 async function until(done: () => boolean | Promise<boolean>) {
@@ -161,6 +163,45 @@ it('posts line comments with a fix, also when the summary is short', async () =>
     body: 'Zero gives three.\n\n```suggestion\nexport const limit = (n) => n ?? 3;\n```',
   }]);
 }, 60_000);
+
+describe('the diff command in the prompt', () => {
+  /** An agent that runs the command that the prompt gives, and prints the result. */
+  const DIFF_AGENT = `
+    const { spawnSync } = require('node:child_process');
+    const prompt = process.argv.join(' ') + require('node:fs').readFileSync(0, 'utf8');
+    const range = /git diff (\\S+\\.\\.\\.HEAD)/.exec(prompt)[1];
+    const { stdout, stderr } = spawnSync('git', ['diff', '--stat', range], { encoding: 'utf8' });
+    console.log('These are the files that changed in this PR:\\n' + stdout + stderr);`;
+  const reviewed = async () => {
+    await script('claude', DIFF_AGENT);
+    await pollOnce();
+    return (await comments())[0];
+  };
+
+  it('shows only the PR when it does not target the default branch', async () => {
+    git('checkout', '-q', '-b', 'develop');
+    await fs.writeFile(path.join(dir, 'origin', 'login.js'), 'export {};\n');
+    git('add', '.');
+    git('commit', '-qm', 'login');
+    git('update-ref', 'refs/pull/42/head', 'HEAD');
+    await push('export const limit = (n) => n || 3;\n');
+    await fs.writeFile(path.join(dir, 'base.txt'), 'develop');
+    const comment = await reviewed();
+    expect(comment).toContain('retry.js');
+    expect(comment).toContain('1 file changed');
+    expect(comment).not.toContain('login.js');
+  }, 60_000);
+
+  it('works for an old PR, when main has many newer commits', async () => {
+    const step = 'commit refs/heads/main\ncommitter dev <dev@example.com> 1700000000 +0000\ndata 4\nstep\n';
+    execFileSync('git', ['-C', path.join(dir, 'origin'), 'fast-import', '--quiet'], {
+      input: step + 'from refs/heads/main^0\n\n' + `${step}\n`.repeat(59),
+    });
+    const comment = await reviewed();
+    expect(comment).toContain('retry.js');
+    expect(comment).toContain('1 file changed');
+  }, 60_000);
+});
 
 describe('a very big PR', () => {
   it('gets the security check when GitHub refuses to send the diff', async () => {

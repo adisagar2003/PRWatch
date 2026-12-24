@@ -26,7 +26,8 @@
 | 20 | `r` and then Enter opens "add a repo", and does not remove a repo. Long repo lists scroll. Fourth playbook review | none (bug fix) | [47](https://github.com/adisagar2003/PRWatch/pull/47) | Merged. CI passed. | Press Enter on each screen without reading it. The first choice must be safe. |
 | 21 | The background service can be turned off, and works when PATH has a space (WSL) | none (bug fix) | [48](https://github.com/adisagar2003/PRWatch/pull/48) | Merged. CI passed. | Use the real parser of a file format. `systemd-analyze verify` found the first bug, and also a mistake in my fix. |
 | 22 | A short review is posted, and a fenced review does not show as code | none (bug fix) | [49](https://github.com/adisagar2003/PRWatch/pull/49) | Merged. CI passed. | Send many kinds of agent output through the real watcher. The good case passed; three other kinds lost or spoiled a paid review. |
-| 23 | The dashboard loads many repos faster, and says what is broken | none (bug fix) | [50](https://github.com/adisagar2003/PRWatch/pull/50) | Merge when CI passes. | Test with 8 repos, not 1. Slow loading does not show with one repo. |
+| 23 | The dashboard loads many repos faster, and says what is broken | none (bug fix) | [50](https://github.com/adisagar2003/PRWatch/pull/50) | Merged. CI passed. | Test with 8 repos, not 1. Slow loading does not show with one repo. |
+| 24 | The agent sees the right diff when a PR does not target the default branch, or is old | none (bug fix) | [51](https://github.com/adisagar2003/PRWatch/pull/51) | Merge when CI passes. | Run the commands that a prompt gives. The fake repo had no default branch, so the full test could not show this bug. |
 
 ## Review after cycle 20
 
