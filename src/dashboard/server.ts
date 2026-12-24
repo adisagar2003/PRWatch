@@ -116,8 +116,12 @@ export async function serve(load = snapshot, proof = readProof) {
         }
       }
       res.writeHead(404).end();
-    } catch {
-      res.writeHead(502).end('Unable to access local PRWatch data.');
+    } catch (err) {
+      // Name the broken file, so the user can fix it. Only the user can open this page.
+      const message = err instanceof Error && /^invalid (config|state) at /.test(err.message)
+        ? 'First, fix this: ' + err.message
+        : 'Unable to access local PRWatch data.';
+      res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' }).end(message);
     }
   });
   server.listen(0, '127.0.0.1');
