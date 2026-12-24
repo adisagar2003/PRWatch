@@ -120,11 +120,15 @@ export function App({
       {screen === 'repos' && (
         <BBox title="repos" width={width} height={bodyHeight}>
           <Text color={theme.dim}>⏎ on a repo stops watching it</Text>
+          {/* The key puts the cursor back on "add a repo" after each change, so enter does not remove the next repo. */}
           <Menu
-            items={[...config.repos.map((r) => `remove ${r}`), 'add a repo']}
-            onSelect={(item) => {
-              if (item === 'add a repo') setScreen('repos-add');
-              else update({ repos: config.repos.filter((r) => r !== item.replace('remove ', '')) });
+            key={config.repos.join()}
+            rows={bodyHeight - 3}
+            items={['add a repo', ...config.repos.map((r) => `remove ${r}`)]}
+            onSelect={(_item, index) => {
+              if (index === 0) return setScreen('repos-add');
+              const gone = config.repos[index - 1];
+              update(({ repos }) => ({ repos: repos.filter((r) => r !== gone) }), () => `stopped watching ${gone}`);
             }}
           />
         </BBox>
@@ -134,7 +138,7 @@ export function App({
           <RepoPicker
             existing={config.repos}
             onDone={(repo) => {
-              if (repo && !config.repos.some((r) => r.toLowerCase() === repo.toLowerCase())) update({ repos: [...config.repos, repo] });
+              if (repo && !config.repos.some((r) => r.toLowerCase() === repo.toLowerCase())) update({ repos: [...config.repos, repo] }, () => `watching ${repo}`);
               setScreen('repos');
             }}
           />
