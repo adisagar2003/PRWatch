@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { summarize, type Pull } from './model.js';
-import type { ReviewRecord } from '../state.js';
+import { recordFailure, recordReviewed, MAX_ATTEMPTS, type RepoState, type ReviewRecord } from '../state.js';
 
 const repo = 'owner/one';
 const pr: Pull = {
@@ -101,5 +101,37 @@ describe('merge risk policy', () => {
     expect(item({ files: null })).toMatchObject({ risk: 'Unknown', lane: 'Needs you' });
     expect(item({ changedFiles: 101 })).toMatchObject({ risk: 'Unknown', lane: 'Needs you' });
     expect(item({ files: { nodes: [{ path: 'auth/index.ts' }], pageInfo: { hasNextPage: true } } }).risk).toBe('High');
+  });
+});
+
+describe('what PRWatch did with a PR', () => {
+  const watched = (over: Partial<RepoState> = {}): RepoState => ({
+    watchStartedAt: '2026-11-01T00:00:00Z', reviewed: [], failed: [], retries: {}, ...over,
+  });
+  const did = (rs?: RepoState) => summarize(repo, 'main', pr, [], 'off', rs).prwatch;
+
+  it('is done for the newest commit, or only for an older one', () => {
+    const rs = watched();
+    recordReviewed(rs, 3, 'head1');
+    expect(did(rs)).toBe('Done');
+    recordReviewed(rs, 3, 'head0');
+    expect(did(rs)).toBe('Done for an older commit');
+    delete rs.reviewedHeads; // From before PRWatch kept the commit.
+    expect(did(rs)).toBe('Done');
+  });
+  it('says that it failed, and if it tries again', () => {
+    const rs = watched();
+    recordFailure(rs, 3);
+    expect(did(rs)).toBe('Failed · tries again');
+    for (let i = 1; i < MAX_ATTEMPTS; i++) recordFailure(rs, 3);
+    expect(did(rs)).toBe('Failed · see the log in prw');
+    // A review of an older commit does not hide the failure.
+    recordReviewed(rs, 3, 'head0');
+    expect(did(rs)).toBe('Failed · see the log in prw');
+  });
+  it('says when the PR is too old for a review', () => {
+    expect(did(watched({ watchStartedAt: '2026-12-02T00:00:00Z' }))).toBe('None · opened before the watch');
+    expect(did(watched())).toBe('Not yet');
+    expect(did()).toBe('Not yet');
   });
 });

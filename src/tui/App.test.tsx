@@ -34,6 +34,9 @@ const ESC = String.fromCharCode(27);
 const ANSI = new RegExp(String.fromCharCode(27) + '\\[[0-9;]*m', 'g');
 const plain = (s: string | undefined): string => (s ?? '').replace(ANSI, '');
 const settle = (ms = 150) => new Promise((resolve) => setTimeout(resolve, ms));
+/** The app shows a change only after it saved the file. On a slow disk, that takes longer than a fixed wait. */
+const shows = (lastFrame: () => string | undefined, text: string) =>
+  vi.waitFor(() => expect(plain(lastFrame())).toContain(text), 3000);
 
 beforeEach(async () => {
   tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'prwatch-test-'));
@@ -122,7 +125,7 @@ describe('terminal size', () => {
     const { stdin, lastFrame, unmount } = app();
     await settle();
     stdin.write('s');
-    await settle();
+    await shows(lastFrame, 'security builtin');
     expect(lines(lastFrame())[0]).toContain('security builtin');
     unmount();
   });
@@ -249,8 +252,7 @@ describe('App dashboard', () => {
     const { stdin, lastFrame } = app({ autoResolveConflicts: false });
     await settle();
     stdin.write('c');
-    await settle(80);
-    expect(plain(lastFrame())).toContain('conflict auto-fix on');
+    await shows(lastFrame, 'conflict auto-fix on');
     const saved = JSON.parse(await fs.readFile(path.join(tmp, 'config.json'), 'utf8'));
     expect(saved.autoResolveConflicts).toBe(true);
   });
@@ -303,8 +305,8 @@ describe('App dashboard', () => {
 
     // To remove a repo, move to it. The next enter must not remove another one.
     await press(ESC, 'r', `${ESC}[B`, '\r');
+    await shows(lastFrame, 'stopped watching a/b');
     expect(await saved()).toEqual(['c/d']);
-    expect(plain(lastFrame())).toContain('stopped watching a/b');
     await press('\r');
     expect(await saved()).toEqual(['c/d']);
     unmount();
@@ -381,23 +383,22 @@ it('cycles security modes and shows a security block in the review history', asy
   expect(plain(lastFrame())).toContain('BLOCK');
   for (const mode of ['builtin', 'full', 'off']) {
     stdin.write('s');
-    await settle(90);
-    expect(plain(lastFrame())).toContain('security ' + mode);
+    await shows(lastFrame, 'security ' + mode);
     expect(JSON.parse(await fs.readFile(path.join(tmp, 'config.json'), 'utf8')).security).toBe(mode);
   }
 });
 
 it('keeps dashboard security changes when the terminal updates another setting', async () => {
   await seed();
-  const { stdin, unmount } = app();
+  const { stdin, lastFrame, unmount } = app();
   await settle();
   const file = path.join(tmp, 'config.json');
   await fs.writeFile(file, JSON.stringify({ ...DEFAULT_CONFIG, security: 'builtin', repos: ['a/b'] }));
   stdin.write('c');
-  await settle(100);
+  await shows(lastFrame, 'conflict auto-fix on');
   expect(JSON.parse(await fs.readFile(file, 'utf8'))).toMatchObject({ security: 'builtin', autoResolveConflicts: true });
   stdin.write('s');
-  await settle(100);
+  await shows(lastFrame, 'security full');
   expect(JSON.parse(await fs.readFile(file, 'utf8')).security).toBe('full');
   unmount();
 });

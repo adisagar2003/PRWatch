@@ -822,6 +822,7 @@ function board() {
   );
 }
 
+const approvals = { APPROVED: 'Approved', CHANGES_REQUESTED: 'Changes requested', REVIEW_REQUIRED: 'Required' };
 function evidence(p) {
   const check = (name, html) => '<div class="check"><span class="dim">' + name + '</span>' + html + '</div>';
   const ev = p.evidence;
@@ -847,10 +848,11 @@ function evidence(p) {
     ' → ' +
     esc(p.base) +
     '</p><div class="inspect">' +
+    check('PRWatch review', esc(p.prwatch)) +
+    check('GitHub approval', approvals[p.approval] || 'None') +
     check('Merge risk', risk(p)) +
     check('Checks', ci(p)) +
     check('SecurityWatch', security(p)) +
-    check('Review', esc(p.review)) +
     coverage +
     '</div>' +
     (p.riskReason ? '<p class="context reason">' + esc(p.riskReason) + ' · ' +
