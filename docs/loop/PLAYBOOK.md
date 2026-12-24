@@ -34,5 +34,6 @@ Flags are off by default. Remove a flag only after the owner approves the featur
 - If a test takes more than a few seconds, measure it. Test the whole text on a screen, not a part of it.
 - Test the watcher with `src/daemon/full-review.test.ts`: a fake `gh`, a fake agent and a local Git repo. No login is necessary. Add a case there for each watcher bug. Make the fake like real GitHub: a default branch, other target branches, many repos.
 - Check a generated file with its real parser.
+- A test must wait for the result, not for a fixed time. If CI fails, find the cause before you run it again.
 - `kills the whole process tree on timeout` can fail in the cloud container, but passes in CI. Do not change the test.
 - Vercel deploys `web/` only. Read the deploy status with `gh api repos/adisagar2003/PRWatch/deployments`, then open https://prwatch-one.vercel.app.
