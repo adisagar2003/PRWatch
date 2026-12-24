@@ -16,7 +16,8 @@
 | 10 | PR text cannot leave its "untrusted" block in the review and chat prompts | none (security fix) | [37](https://github.com/adisagar2003/PRWatch/pull/37) | Merged. CI passed. | One prompt was already safe, and two were not. Use one shared function for a safety rule. |
 | 11 | The dashboard shows one message, not false zeros, when GitHub gives no data | none (bug fix) | [38](https://github.com/adisagar2003/PRWatch/pull/38) | Merged. CI passed. | Test the Retry button too. The server kept the failure for 60 seconds. |
 | 12 | A stop during a job no longer breaks the next run. The fake full review is now a test | none (bug fix) | [39](https://github.com/adisagar2003/PRWatch/pull/39) | Merged. CI passed. | Check that a "does not contain" test can fail. The first version read the wrong output. |
-| 13 | The terminal app names a repo that PRWatch cannot read, and the log reports it once | none (bug fix) | [40](https://github.com/adisagar2003/PRWatch/pull/40) | Merge when CI passes. | The app said that it watched the broken repo. Check what each screen says during a failure. |
+| 13 | The terminal app names a repo that PRWatch cannot read, and the log reports it once | none (bug fix) | [40](https://github.com/adisagar2003/PRWatch/pull/40) | Merged. CI passed. | The app said that it watched the broken repo. Check what each screen says during a failure. |
+| 14 | Only one watcher runs at a time | none (bug fix) | [41](https://github.com/adisagar2003/PRWatch/pull/41) | Merge when CI passes. | The cycle 12 fix made this bug worse: the second watcher deleted the clone of the first. Before a delete, ask who else uses the folder. |
 
 ## Review after cycle 10
 

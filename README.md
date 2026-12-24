@@ -222,6 +222,7 @@ Everything lives in `~/.prwatch/`:
 | `rubric.md` | Your default review rubric. |
 | `logs/daemon.log` | Poll, review, and post activity — first place to look. |
 | `cache/` | Temp shallow clones. Empty between reviews. |
+| `daemon.sock` | Shows that a watcher is running. Only one can run at a time. |
 
 ## Finding repos to watch
 

@@ -159,3 +159,29 @@ it('keeps the PR for later when the agent is signed out', async () => {
   await pollOnce();
   expect(await comments()).toHaveLength(1);
 }, 60_000);
+
+it('runs one watcher at a time, and the second takes over when the first stops', async () => {
+  const seen = path.join(dir, 'seen.txt');
+  await script('claude', `
+    require('node:fs').appendFileSync(${JSON.stringify(seen)}, 'x');
+    setTimeout(() => console.log(${JSON.stringify(REVIEW)}), 1500);`);
+  start();
+  const first = child!;
+  await until(() => fs.access(seen).then(() => true, () => false));
+  start();
+  const second = child!;
+  try {
+    await until(async () => (await log()).includes('another watcher is running'));
+    await until(async () => (await comments()).length > 0);
+    child = first;
+    await stop();
+    await until(async () => (await log()).split('daemon started').length === 3);
+    expect(await fs.readFile(seen, 'utf8')).toBe('x');
+    expect(await comments()).toHaveLength(1);
+    expect(await log()).not.toContain('FAILED');
+  } finally {
+    child = first;
+    await stop();
+    child = second;
+  }
+}, 60_000);
