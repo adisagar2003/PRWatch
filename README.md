@@ -53,6 +53,7 @@ prw                   # TUI: add repos, pick your agent, check status
 prw dashboard         # open the local browser dashboard
 prw daemon            # start the watcher in the foreground (tmux-friendly)
 prw service install   # optional: run at login via launchd/systemd
+prw service uninstall # stop it, and do not run at login
 prw --help            # list the commands
 ```
 
@@ -87,7 +88,7 @@ The dashboard shows health and what the daemon is doing up top, and your recent 
 | `↑` `↓` | Move through reviews |
 | `⏎` | Open the selected PR in your browser |
 | `l` | Switch between reviews and the daemon log |
-| `r` / `a` / `i` | Repos, agent, install as a service |
+| `r` / `a` / `i` | Repos, agent, service: install or remove |
 | `c` | Turn conflict auto-fix on or off |
 | `s` | Cycle security checks through off, builtin and full |
 | `q` | Quit |

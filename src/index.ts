@@ -23,9 +23,19 @@ if (wantsHelp(args)) {
   console.log(JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version);
 } else if (cmd === 'daemon') {
   await startDaemon();
-} else if (cmd === 'service' && sub === 'install') {
-  const { installService } = await import('./service.js');
-  console.log(`service installed: ${await installService()}`);
+} else if (cmd === 'service' && (sub === 'install' || sub === 'uninstall')) {
+  const { installService, uninstallService } = await import('./service.js');
+  try {
+    if (sub === 'install') {
+      await installService();
+      console.log('PRWatch runs now, and starts at login.\nTo stop it: prw service uninstall');
+    } else {
+      console.log(await uninstallService() ? 'PRWatch stopped. It does not start at login.' : 'The service is not installed.');
+    }
+  } catch (err) {
+    console.error(`prwatch: ${(err as Error).message}`);
+    process.exitCode = 1;
+  }
 } else if (cmd !== undefined) {
   process.stderr.write(unknownCommand(args));
   process.exitCode = 1;
