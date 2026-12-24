@@ -40,7 +40,8 @@
 | 34 | Non-English text and emoji stay correct in long reviews, diffs and PR lists | none (bug fix) | [61](https://github.com/adisagar2003/PRWatch/pull/61) | Merged. CI passed. | Test with other languages and with more than 64 KB of text. English and short text hide this bug. |
 | 35 | A re-review gets the earlier reviews, so the agent can say what is fixed and what is still open. Seventh playbook review | none (bug fix: the prompt named a review that the agent did not have) | [62](https://github.com/adisagar2003/PRWatch/pull/62) | Merged. CI passed. | Compare what the app and the website promise with what the code does. |
 | 36 | PRWatch hides more secrets before it posts: 13 more token formats, and random values next to a name such as `password` | none (security fix) | [63](https://github.com/adisagar2003/PRWatch/pull/63) | Merged. CI passed. | The app posted 23 of 27 test secrets. One was the AWS secret key, which the README says is hidden. Test each promise with a list of real examples, and measure false alarms on real text. |
-| 37 | A wrong name in `config.json` gives a message with the correct name (watcher, `prw`, dashboard). A typo no longer makes `prw` crash | none (bug fix: `"securty": "full"` left the scan off with no message) | [64](https://github.com/adisagar2003/PRWatch/pull/64) | Merge when CI passes. | Test the repair too, not only the message: after the correction, Refresh still showed the old message. |
+| 37 | A wrong name in `config.json` gives a message with the correct name (watcher, `prw`, dashboard). A typo no longer makes `prw` crash | none (bug fix: `"securty": "full"` left the scan off with no message) | [64](https://github.com/adisagar2003/PRWatch/pull/64) | Merged. CI passed. | Test the repair too, not only the message: after the correction, Refresh still showed the old message. |
+| 38 | Settings can be saved again after a save that stopped, such as at a power cut | none (bug fix) | [65](https://github.com/adisagar2003/PRWatch/pull/65) | Merge when CI passes. | My first version lost 39 of 1968 changes. All its tests passed; only a stress test with real programs, on the old and the new code, found it. |
 
 ## Review after cycle 35
 
@@ -118,4 +119,3 @@
 - New feature: `prw review <PR link>` for a PR that was open before (behind a flag, so it waits for PR 27).
 - Security: the conflict job runs `git commit` and `git push` after the agent. An agent that can write in `.git` could add a Git hook that then runs. This is about automatic pushes, so the owner decides.
 - Paid reviews: a draft PR gets a review, and again after each push. Many tools skip drafts. A new setting needs a flag, so it waits for PR 27.
-- Bug: if PRWatch stops during a save, `config.json.tmp` stays, and each later save fails. Found by reading the code. Rare.

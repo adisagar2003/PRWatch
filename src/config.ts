@@ -1,6 +1,7 @@
 import { SECURITY_MODES, type SecurityMode } from './security/types.js';
 import fs from 'node:fs/promises';
 import { configPath, prwatchHome } from './paths.js';
+import { randomUUID } from 'node:crypto';
 
 export type AgentName = 'claude' | 'codex' | 'opencode';
 
@@ -158,6 +159,26 @@ export async function loadConfig(): Promise<Config> {
   }
 }
 
+/** A save takes milliseconds. An older lock is from a save that stopped, such as at a power cut. */
+const OLD_LOCK_MS = 10_000;
+
+async function lockConfig(lock: string): Promise<void> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await (await fs.open(lock, 'wx', 0o600)).close();
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      // An old clock can also give a time in the future.
+      const age = await fs.stat(lock).then((s) => Math.abs(Date.now() - s.mtimeMs), () => undefined);
+      if (tries === 2 || (age !== undefined && age < OLD_LOCK_MS)) {
+        throw Object.assign(new Error('another save is in progress. Try again.'), { code: 'EEXIST' });
+      }
+      // No age: that save has just ended. A lock that is there now is from a new save, so keep it.
+      if (age !== undefined) await fs.rm(lock, { force: true });
+    }
+  }
+}
+
 // Share the same exclusive write across the terminal and all local dashboards.
 // Read inside the lock so editing a single field never replays a stale config.
 export async function updateConfig(
@@ -165,26 +186,21 @@ export async function updateConfig(
 ): Promise<Config | null> {
   await fs.mkdir(prwatchHome(), { recursive: true });
   const target = configPath();
-  const tmp = target + '.tmp';
-  const file = await fs.open(tmp, 'wx', 0o600);
-  let committed = false;
+  const lock = target + '.tmp';
+  // Each save has its own file. So two saves can never mix, also if both remove the same old lock.
+  const file = `${target}.${randomUUID()}.tmp`;
+  await lockConfig(lock);
   try {
-    let next: Config;
-    try {
-      const current = await loadConfig();
-      const patch = change(current);
-      if (patch === null) return null;
-      next = validateConfig({ ...current, ...patch });
-      await file.writeFile(JSON.stringify(next, null, 2) + '\n');
-    } finally {
-      await file.close();
-    }
-    await fs.rename(tmp, target);
-    committed = true;
+    const current = await loadConfig();
+    const patch = change(current);
+    if (patch === null) return null;
+    const next = validateConfig({ ...current, ...patch });
+    await fs.writeFile(file, JSON.stringify(next, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+    await fs.rename(file, target);
     return next;
   } finally {
-    // Never unlink a new writer's temp file after a successful rename.
-    if (!committed) await fs.rm(tmp, { force: true });
+    await fs.rm(file, { force: true });
+    await fs.rm(lock, { force: true });
   }
 }
 
