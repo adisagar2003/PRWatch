@@ -24,7 +24,7 @@ const sha = (ref) => git('-C', origin, 'rev-parse', ref).trim();
 if (all === 'auth status') process.exit(0);
 else if (all.startsWith('api user')) console.log('me');
 else if (all.includes('pulls?state=open')) console.log(JSON.stringify([{
-  number: 42, title: 'Make retries configurable', body: fs.existsSync(path.join(dir, 'body.txt')) ? fs.readFileSync(path.join(dir, 'body.txt'), 'utf8') : '', created_at: '2099-01-01T00:00:00Z', user: { login: 'dev' },
+  number: 42, title: 'Make retries configurable', body: fs.existsSync(path.join(dir, 'body.txt')) ? fs.readFileSync(path.join(dir, 'body.txt'), 'utf8') : '', created_at: fs.existsSync(path.join(dir, 'created.txt')) ? fs.readFileSync(path.join(dir, 'created.txt'), 'utf8') : '2099-01-01T00:00:00Z', user: { login: 'dev' },
   head: { ref: 'retries', sha: sha('refs/pull/42/head'), repo: { full_name: 'sample/atlas' } },
   base: { ref: base, sha: sha(base) },
 }]));
@@ -143,6 +143,23 @@ it('reviews the PR code, hides secrets, and posts one time for each push', async
   expect(posted).toHaveLength(2);
   expect(posted[1]).toContain('Re-review');
   expect(posted[1]).toContain('n ?? 3');
+}, 60_000);
+
+it('reviews a PR that is opened directly after the user adds its repo', async () => {
+  const config = (repos: string[]) => fs.writeFile(path.join(dir, 'home', 'config.json'),
+    JSON.stringify({ repos, notifications: false, pollIntervalMinutes: 0.03 }));
+  const lastTick = async () => (await state()).lastTickAt as string | undefined;
+  await config([]);
+  start();
+  await until(async () => (await lastTick()) !== undefined);
+  await fs.writeFile(path.join(dir, 'created.txt'), new Date().toISOString());
+  await config(['sample/atlas']);
+  await until(async () => {
+    const { repos, active } = await state();
+    return repos?.['sample/atlas'] !== undefined && !active;
+  });
+  await stop();
+  expect(await comments()).toHaveLength(1);
 }, 60_000);
 
 it('posts line comments with a fix, also when the summary is short', async () => {

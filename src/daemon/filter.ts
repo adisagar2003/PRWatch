@@ -1,6 +1,11 @@
 import type { PR } from '../forge/types.js';
 import { conflictAttemptsLeft, type RepoState } from '../state.js';
 
+/** PRs from before the watch started. They get no review. */
+export function olderPRs(prs: PR[], rs: RepoState): PR[] {
+  return prs.filter((pr) => Date.parse(pr.createdAt) <= Date.parse(rs.watchStartedAt));
+}
+
 /** New PRs, plus (with reReview) reviewed PRs whose head moved past the reviewed SHA. */
 export function prsNeedingReview(prs: PR[], rs: RepoState, reReview = true): PR[] {
   const started = Date.parse(rs.watchStartedAt);
