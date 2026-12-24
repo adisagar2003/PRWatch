@@ -5,7 +5,7 @@ How the improvement loop works. Update this file every 5 cycles, with evidence f
 ## Each cycle
 
 1. Read this file, the log, open PRs, CI and new comments. Check that open PRs still merge with `main`. Fix broken work first.
-2. Pick one change. Order: security, bugs, review quality, ease of use, new features. Before a cosmetic fix, read one part of the code for outside limits and unsafe defaults.
+2. Pick one change. Order: security, bugs, review quality, ease of use, new features. At least one of each five cycles starts with a security check, also when no problem is known.
 3. Branch `claude/<topic>` from `main`. Reproduce the problem in the real app and save the output. The "before" run must show the bug. Write a failing test and read why it fails. Then write the code. Put a fix where all callers use it.
 4. Run `npm run typecheck` and `npm test`. If the change has a flag, use the app with the flag on and off.
 5. Look at each picture, and check that the open PRs still merge. Then open a PR with proof in `docs/proof/<topic>/`.
@@ -27,12 +27,12 @@ Flags are off by default. Remove a flag only after the owner approves the featur
 
 ## Working notes
 
-- To find bugs, use the app as a new user. Run the commands that a prompt gives, and count the agent runs for each GitHub action. To find security problems, follow the PR text: into the prompt, onto the disk, and out to GitHub.
+- To find bugs, use the app as a new user. On each page, check that it says what happened and what to do. Run the commands that a prompt gives, and count the agent runs for each GitHub action. To find security problems, follow the PR text: into the prompt, onto the disk, and out to GitHub.
 - Before you add a delete or a retry, find who else uses the same data.
 - To test an agent error, use the real CLI with a temporary home folder and a local server that sends the error. Do not use a real login.
 - Use one git worktree for each branch, and one temporary folder for each test run.
 - If a test takes more than a few seconds, measure it. Test the whole text on a screen, not a part of it.
-- Test the watcher with `src/daemon/full-review.test.ts`: a fake `gh`, a fake agent and a local Git repo. No login is necessary. Add a case there for each watcher bug. Make the fake like real GitHub: a default branch, other target branches, many repos.
+- Test the watcher with `src/daemon/full-review.test.ts`: a fake `gh`, a fake agent and a local Git repo. No login is necessary. Add a case there for each watcher bug. Make the fake like real GitHub: a default branch, other target branches, many repos. Test data must be possible in the real app.
 - Check a generated file with its real parser.
 - A test must wait for the result, not for a fixed time. If CI fails, find the cause before you run it again.
 - `kills the whole process tree on timeout` can fail in the cloud container, but passes in CI. Do not change the test.
