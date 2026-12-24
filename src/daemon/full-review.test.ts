@@ -160,6 +160,18 @@ it('keeps the PR for later when the agent is signed out', async () => {
   expect(await comments()).toHaveLength(1);
 }, 60_000);
 
+it('keeps the PR for later when the agent is at its usage limit', async () => {
+  await script('claude', `console.log("You've hit your session limit · resets 3pm (UTC)"); process.exit(1);`);
+  start();
+  await until(() => output.includes('claude is at its usage limit until 3pm (UTC)'));
+  await stop();
+  expect((await state()).repos['sample/atlas']).toMatchObject({ failed: [], retries: {} });
+
+  await script('claude', `console.log(${JSON.stringify(REVIEW)});`);
+  await pollOnce();
+  expect(await comments()).toHaveLength(1);
+}, 60_000);
+
 it('runs one watcher at a time, and the second takes over when the first stops', async () => {
   const seen = path.join(dir, 'seen.txt');
   await script('claude', `

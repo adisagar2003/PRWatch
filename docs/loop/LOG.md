@@ -17,7 +17,17 @@
 | 11 | The dashboard shows one message, not false zeros, when GitHub gives no data | none (bug fix) | [38](https://github.com/adisagar2003/PRWatch/pull/38) | Merged. CI passed. | Test the Retry button too. The server kept the failure for 60 seconds. |
 | 12 | A stop during a job no longer breaks the next run. The fake full review is now a test | none (bug fix) | [39](https://github.com/adisagar2003/PRWatch/pull/39) | Merged. CI passed. | Check that a "does not contain" test can fail. The first version read the wrong output. |
 | 13 | The terminal app names a repo that PRWatch cannot read, and the log reports it once | none (bug fix) | [40](https://github.com/adisagar2003/PRWatch/pull/40) | Merged. CI passed. | The app said that it watched the broken repo. Check what each screen says during a failure. |
-| 14 | Only one watcher runs at a time | none (bug fix) | [41](https://github.com/adisagar2003/PRWatch/pull/41) | Merge when CI passes. | The cycle 12 fix made this bug worse: the second watcher deleted the clone of the first. Before a delete, ask who else uses the folder. |
+| 14 | Only one watcher runs at a time | none (bug fix) | [41](https://github.com/adisagar2003/PRWatch/pull/41) | Merged. CI passed. | The cycle 12 fix made this bug worse: the second watcher deleted the clone of the first. Before a delete, ask who else uses the folder. |
+| 15 | PRWatch waits when the agent is at its usage limit. Third playbook review | none (bug fix) | [42](https://github.com/adisagar2003/PRWatch/pull/42) | Merge when CI passes. | A small local server lets the real `codex` show its real error, with no login. |
+
+## Review after cycle 15
+
+| Found | Evidence | Playbook change |
+|---|---|---|
+| A fix can make another bug worse. | Cycle 12 added a delete. In cycle 14, that delete broke a second watcher's review. | Before you add a delete or a retry, find who else uses the same data. |
+| A new test can pass or fail for the wrong reason. | Cycle 12 first read the wrong output. Cycle 14 needed a comparison with the old code. | Read why the new test fails before you write the fix. |
+| Real programs show what fakes cannot. | Cycle 15: the real `codex` uses a curly apostrophe and prints the error two times. | Use the real CLI with a local server. |
+| The step "flag on and off" was not used. | Cycles 2 to 15 had no new app flag, because PR 27 waits. | Do that step only for a change that has a flag. |
 
 ## Review after cycle 10
 
@@ -42,4 +52,5 @@
 - Security: conflict resolution also loads settings from the PR checkout (automatic pushes, so the owner decides).
 - Review quality: a second pass that tries to disprove each finding (uses more agent calls, so the owner decides).
 - Bug: after 3 failed reviews, a PR is never reviewed again, even after a new push (stored data, so the owner decides).
+- Bug (from the code, not tested): while the agent is signed out or at its limit, the terminal app says "daemon stopped", because no check is complete.
 - Bug: in a narrow terminal, one letter of the welcome text is missing.
