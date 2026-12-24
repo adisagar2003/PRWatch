@@ -164,6 +164,67 @@ it('posts line comments with a fix, also when the summary is short', async () =>
   }]);
 }, 60_000);
 
+describe('a push with no new work', () => {
+  const onPR = (...args: string[]) => {
+    git('checkout', '-q', '--detach', 'refs/pull/42/head');
+    git(...args);
+    git('update-ref', 'refs/pull/42/head', 'HEAD');
+    git('checkout', '-q', 'main');
+  };
+  const onMain = async (file: string, text: string) => {
+    await fs.writeFile(path.join(dir, 'origin', file), text);
+    git('add', '.');
+    git('commit', '-qm', file);
+  };
+  const REVIEWED_AGAIN = 2;
+
+  it.each([
+    ['"Update branch"', ['merge', '-q', '--no-edit', 'main']],
+    ['a rebase', ['rebase', '-q', 'main']],
+  ])('is not reviewed again after %s, but the next real change is', async (_name, command) => {
+    await pollOnce();
+    await onMain('login.js', 'export {};\n');
+    onPR(...command);
+    await pollOnce();
+    expect(await comments()).toHaveLength(1);
+    expect(await log()).toContain('skip sample/atlas#42: only the base branch changed');
+
+    // One poll is enough: the skipped commit is not cloned again.
+    await pollOnce();
+    expect((await log()).split('only the base branch changed')).toHaveLength(2);
+
+    await push('export const limit = (n) => n ?? 3;\n');
+    await pollOnce();
+    expect(await comments()).toHaveLength(REVIEWED_AGAIN);
+  }, 60_000);
+
+  it('is reviewed again when security checks are on, because they are for one exact commit', async () => {
+    await fs.writeFile(path.join(dir, 'home', 'config.json'), '{"repos":["sample/atlas"],"notifications":false,"security":"builtin"}');
+    await pollOnce();
+    await onMain('login.js', 'export {};\n');
+    onPR('merge', '-q', '--no-edit', 'main');
+    await pollOnce();
+    expect(await comments()).toHaveLength(REVIEWED_AGAIN);
+  }, 60_000);
+
+  it('is reviewed again when only spaces or a binary file changed', async () => {
+    await fs.writeFile(path.join(dir, 'origin', 'data.bin'), Buffer.from([0, 1, 2]));
+    git('add', '.');
+    onPR('commit', '-qm', 'data');
+    await pollOnce();
+    await push('export  const limit = (n) => n || 3;\n');
+    await pollOnce();
+    expect(await comments()).toHaveLength(REVIEWED_AGAIN);
+    git('checkout', '-q', '--detach', 'refs/pull/42/head');
+    await fs.writeFile(path.join(dir, 'origin', 'data.bin'), Buffer.from([0, 9, 9]));
+    git('commit', '-qam', 'new data');
+    git('update-ref', 'refs/pull/42/head', 'HEAD');
+    git('checkout', '-q', 'main');
+    await pollOnce();
+    expect(await comments()).toHaveLength(REVIEWED_AGAIN + 1);
+  }, 60_000);
+});
+
 describe('the diff command in the prompt', () => {
   /** An agent that runs the command that the prompt gives, and prints the result. */
   const DIFF_AGENT = `

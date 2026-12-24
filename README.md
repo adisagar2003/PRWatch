@@ -95,7 +95,7 @@ The dashboard shows health and what the daemon is doing up top, and your recent 
 
 <img width="1502" alt="prwatch TUI" src="https://github.com/user-attachments/assets/4c1b8abc-f259-4fc9-955a-3e49e5c229df" />
 
-Only PRs opened **after** you start watching a repo are reviewed — no backlog spam. Each PR is reviewed when it opens, then **re-reviewed after each push**, covering only the new commits (turn off with `"reReviewOnPush": false`). Every comment carries hidden `<!-- prwatch -->` and `<!-- prwatch head=SHA -->` markers, so running twice can't post a second review of the same commit. With security off, prwatch skips its own conflict-resolution commits. With security enabled and re-review on push active, it checks them on the next poll.
+Only PRs opened **after** you start watching a repo are reviewed — no backlog spam. Each PR is reviewed when it opens, then **re-reviewed after each push**, covering only the new commits (turn off with `"reReviewOnPush": false`). With security off, a push that only brings in the base branch ("Update branch", or a rebase) is not reviewed again. Every comment carries hidden `<!-- prwatch -->` and `<!-- prwatch head=SHA -->` markers, so running twice can't post a second review of the same commit. With security off, prwatch skips its own conflict-resolution commits. With security enabled and re-review on push active, it checks them on the next poll.
 
 ## Security review
 

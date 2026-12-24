@@ -27,7 +27,17 @@
 | 21 | The background service can be turned off, and works when PATH has a space (WSL) | none (bug fix) | [48](https://github.com/adisagar2003/PRWatch/pull/48) | Merged. CI passed. | Use the real parser of a file format. `systemd-analyze verify` found the first bug, and also a mistake in my fix. |
 | 22 | A short review is posted, and a fenced review does not show as code | none (bug fix) | [49](https://github.com/adisagar2003/PRWatch/pull/49) | Merged. CI passed. | Send many kinds of agent output through the real watcher. The good case passed; three other kinds lost or spoiled a paid review. |
 | 23 | The dashboard loads many repos faster, and says what is broken | none (bug fix) | [50](https://github.com/adisagar2003/PRWatch/pull/50) | Merged. CI passed. | Test with 8 repos, not 1. Slow loading does not show with one repo. |
-| 24 | The agent sees the right diff when a PR does not target the default branch, or is old | none (bug fix) | [51](https://github.com/adisagar2003/PRWatch/pull/51) | Merge when CI passes. | Run the commands that a prompt gives. The fake repo had no default branch, so the full test could not show this bug. |
+| 24 | The agent sees the right diff when a PR does not target the default branch, or is old | none (bug fix) | [51](https://github.com/adisagar2003/PRWatch/pull/51) | Merged. CI passed. | Run the commands that a prompt gives. The fake repo had no default branch, so the full test could not show this bug. |
+| 25 | "Update branch" or a rebase does not start a new paid review. Fifth playbook review | none (bug fix) | [52](https://github.com/adisagar2003/PRWatch/pull/52) | Merge when CI passes. | List what a user does on GitHub, and count the agent runs for each action. |
+
+## Review after cycle 25
+
+| Found | Evidence | Playbook change |
+|---|---|---|
+| A fake that is too simple hides bugs. | Cycle 24: the fake repo had no default branch, and all tests passed. Cycle 23: slow loading showed only with 8 repos. | Make each fake like the real thing: default branch, other target branches, many repos. |
+| The largest review bugs were in what the agent gets and gives. | Cycles 22, 24 and 25: lost short reviews, a wrong diff, and paid reviews with no new work. | Run the commands in the prompt, and count the agent runs. |
+| A real parser finds mistakes in a fix. | Cycle 21: `systemd-analyze verify` found a wrong escape that my own test accepted. | Check a generated file with its real parser. |
+| It is cheaper to avoid a conflict than to update an open PR. | Cycles 18, 22 and 24: a different place for the change kept PR 26 clean. No open PR needed an update since cycle 15. | Move the change first. Update the open PR only if that is not possible. |
 
 ## Review after cycle 20
 
@@ -72,3 +82,4 @@
 - Review quality: a second pass that tries to disprove each finding (uses more agent calls, so the owner decides).
 - Bug: after 3 failed reviews, a PR is never reviewed again, even after a new push (stored data, so the owner decides).
 - Ease of use: with security checks off (the default), no PR is ever "Ready" in the dashboard. The README and a test say that this is intended, so the owner decides.
+- Review quality: after "Update branch" and one new commit, the re-review diff also shows the work from the base branch. The prompt tells the agent to ignore it.

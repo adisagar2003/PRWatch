@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { ForgeAdapter, PR } from '../forge/types.js';
 import { AgentUnavailableError, type AgentAdapter } from '../agents/index.js';
 import type { ReviewProfile } from '../config.js';
+import { sameChange } from './git.js';
 import { resolveRubric } from '../rubric.js';
 import { buildPrompt, reReviewNote, lineCommentsNote } from '../prompt.js';
 import { resolveLearnings } from '../learnings.js';
@@ -86,6 +87,11 @@ export async function runReviewJob(
     deps.onReviewedHead?.(head);
     if (head === sinceSha) {
       log(`skip ${repo}#${pr.number}: no new commits since ${sinceSha.slice(0, 7)}`);
+      return 'skipped-existing';
+    }
+    // Security results are for one exact commit and base, so they need a new check.
+    if (sinceSha !== undefined && (deps.security ?? 'off') === 'off' && await sameChange(dir, sinceSha)) {
+      log(`skip ${repo}#${pr.number}: only the base branch changed`);
       return 'skipped-existing';
     }
     if (sinceSha !== undefined && head !== pr.headSha
