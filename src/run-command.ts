@@ -13,6 +13,14 @@ export function killActiveProcessGroups(): void {
   activeChildren.clear();
 }
 
+/** A command that ran and failed. Keeps the whole output, because the message has only the end of it. */
+export class CommandError extends Error {
+  constructor(bin: string, code: number | null, readonly stdout: string, readonly stderr: string) {
+    // The reason is usually the last line. Some CLIs, such as claude, print it on stdout.
+    super(`${bin} exited ${code}: ${(stderr.trim() || stdout.trim()).slice(-500)}`);
+  }
+}
+
 export function runCommand(
   bin: string,
   args: string[],
@@ -58,7 +66,7 @@ export function runCommand(
       settled = true;
       clearTimeout(timer);
       if (code !== null && okCodes.includes(code)) resolve(out);
-      else reject(new Error(`${bin} exited ${code}: ${err.slice(0, 500)}`));
+      else reject(new CommandError(bin, code, out, err));
     });
   });
 }

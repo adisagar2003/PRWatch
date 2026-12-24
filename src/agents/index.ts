@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { runCommand } from '../run-command.js';
+import { CommandError, runCommand } from '../run-command.js';
 import type { AgentName } from '../config.js';
 
 /** 'unknown' = the CLI is there but offers no way to ask whether it's logged in. */
@@ -42,6 +42,39 @@ async function isExecutable(bin: string): Promise<boolean> {
   return false;
 }
 
+const SIGN_IN: Partial<Record<AgentName, string>> = {
+  claude: 'Run `claude`, then type /login',
+  codex: 'Run `codex login`',
+};
+
+export class SignedOutError extends Error {
+  constructor(name: AgentName) {
+    super(`${name} is signed out. ${SIGN_IN[name] ?? 'Sign in to it'}`);
+  }
+}
+
+/**
+ * Trust only the CLI's own message, not a check before the review: an API key or a free
+ * opencode model works with no login. The match is strict, because a PR can steer agent text.
+ */
+function saysSignedOut(name: AgentName, stdout: string, stderr = ''): boolean {
+  if (name === 'claude') {
+    return /^(Not logged in|Login expired|OAuth token revoked)[^\n]{0,20}Please run \/login$/.test(stdout.trim());
+  }
+  return name === 'codex' && /(^|\n)Error: Not logged in\.[^\n]*$/.test(stderr.trim());
+}
+
+async function reviewOutput(name: AgentName, output: Promise<string>): Promise<string> {
+  try {
+    const text = await output;
+    if (saysSignedOut(name, text)) throw new SignedOutError(name);
+    return text;
+  } catch (e) {
+    if (e instanceof CommandError && saysSignedOut(name, e.stdout, e.stderr)) throw new SignedOutError(name);
+    throw e;
+  }
+}
+
 export function makeAgent(
   name: AgentName,
   bin: string,
@@ -70,9 +103,9 @@ export function makeAgent(
           ? ['-p', '--setting-sources=user', '--strict-mcp-config', '--permission-mode=dontAsk',
             '--tools=Read', '--allowedTools=Read', '--', prompt]
           : ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', prompt];
-        return runCommand(bin, args, { cwd, timeoutMs, restricted: true });
+        return reviewOutput(name, runCommand(bin, args, { cwd, timeoutMs, restricted: true }));
       }
-      return runCommand(bin, buildArgs(prompt, write), { cwd, timeoutMs });
+      return reviewOutput(name, runCommand(bin, buildArgs(prompt, write), { cwd, timeoutMs }));
     },
   };
 }

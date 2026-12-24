@@ -32,6 +32,19 @@ export interface TickDeps {
 }
 
 export async function tick(deps: TickDeps): Promise<void> {
+  try {
+    await runTick(deps);
+  } catch (e) {
+    // A job that stops the poll, such as a signed-out agent, must not look like it still runs.
+    if (deps.state.active) {
+      deps.state.active = null;
+      await deps.saveState(deps.state);
+    }
+    throw e;
+  }
+}
+
+async function runTick(deps: TickDeps): Promise<void> {
   const { forge, agent, config, state, saveState, cacheRoot, log, now, notify: send } = deps;
   const announce = (msg: string) => { if (config.notifications) send('PRWatch', msg); };
   const timeoutMs = config.agentTimeoutMinutes * 60_000;
