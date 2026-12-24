@@ -15,6 +15,7 @@ import { runReviewJob } from './job.js';
 import { runConflictJob } from './conflict.js';
 import { selectChatRequests, runChatJob } from './chat.js';
 import { createLogger } from './log.js';
+import { startMessage, withTerminal } from './terminal.js';
 import { killActiveProcessGroups } from '../run-command.js';
 import { notify } from '../notify.js';
 
@@ -201,7 +202,9 @@ export async function poll(
     // Report a problem once, not on every poll until it is fixed.
     if (problem !== last.problem) {
       log(`poll failed, will retry: ${problem}`);
-      console.error(`prwatch: ${problem}\nStill running. Fix the problem and prwatch will continue.`);
+      // A terminal already shows the log line above. A service needs the reason in its error output.
+      const reason = process.stdout.isTTY ? '' : `prwatch: ${problem}\n`;
+      console.error(`${reason}Still running. Fix the problem and prwatch will continue.`);
     }
     return { waitMs, problem };
   }
@@ -210,14 +213,15 @@ export async function poll(
 export async function startDaemon(): Promise<never> {
   await ensureDirs();
   await ensureHomeRubric();
-  const log = createLogger();
+  const file = createLogger();
 
   if (!(await checkGhAuth())) {
-    log('gh is not authenticated — run `gh auth login`');
+    file('gh is not authenticated — run `gh auth login`');
     console.error('prwatch: gh is not authenticated. Run `gh auth login` first.');
     process.exit(1);
   }
 
+  const log = withTerminal(file);
   const shutdown = (signal: 'SIGINT' | 'SIGTERM') => {
     log(`daemon stopping (${signal})`);
     killActiveProcessGroups();
@@ -227,6 +231,8 @@ export async function startDaemon(): Promise<never> {
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 
   log('daemon started');
+  // A broken config is reported by the first poll.
+  await loadConfig().then((c) => console.log(startMessage(c)), () => {});
   let last: PollResult | undefined;
   // eslint-disable-next-line no-constant-condition
   while (true) {
