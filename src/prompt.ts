@@ -65,8 +65,18 @@ Resolve every conflict by editing only those files. Rules:
 When done, output one line: the files you resolved.`;
 }
 
-/** Appended to a review prompt when the PR was already reviewed at sinceSha. */
-export function reReviewNote(sinceSha: string): string {
+/**
+ * Appended to a review prompt when the PR was already reviewed at sinceSha. If the base branch
+ * changed after that, onNewBase is a local commit: the reviewed version on the new base branch.
+ */
+export function reReviewNote(sinceSha: string, onNewBase?: string): string {
+  if (onNewBase !== undefined) {
+    return `
+
+This PR was already reviewed at commit ${sinceSha}. After that, the base branch changed too. Review ONLY the new work of the author:
+  git diff ${onNewBase} HEAD
+The first commit there is the reviewed version on the new base branch. Do not repeat issues from the earlier review that the new work did not touch.`;
+  }
   return `
 
 This PR was already reviewed at commit ${sinceSha}. Review ONLY what changed since then:

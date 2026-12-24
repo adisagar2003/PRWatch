@@ -1,0 +1,57 @@
+Real watcher, fake gh and agent, local Git repo. The PR was reviewed (retry.js). main got 3 new files. The new work is new.js.
+
+# BEFORE (main)
+
+## "Update branch", and one new commit
+agent runs: 2, comments: 2
+**🔁 Re-review** — changes since `5d9ff2d`
+
+The agent runs: git diff 5d9ff2d HEAD
+ cart.js  | 30 ++++++++++++++++++++++++++++++
+ login.js | 30 ++++++++++++++++++++++++++++++
+ new.js   |  1 +
+ pay.js   | 30 ++++++++++++++++++++++++++++++
+ 4 files changed, 91 insertions(+)
+
+## A rebase, and one new commit
+agent runs: 2, comments: 2
+**🔁 Re-review** — changes since `183ca87`
+
+The agent runs: git diff prwatch-base...HEAD
+ new.js   | 1 +
+ retry.js | 2 +-
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+
+## One new commit only
+agent runs: 2, comments: 2
+**🔁 Re-review** — changes since `4d301f8`
+
+The agent runs: git diff 4d301f8 HEAD
+ new.js | 1 +
+ 1 file changed, 1 insertion(+)
+
+# AFTER
+
+## "Update branch", and one new commit
+agent runs: 2, comments: 2
+**🔁 Re-review** — changes since `5d9ff2d`
+
+The agent runs: git diff bd0a0c0 HEAD
+ new.js | 1 +
+ 1 file changed, 1 insertion(+)
+
+## A rebase, and one new commit
+agent runs: 2, comments: 2
+**🔁 Re-review** — changes since `183ca87`
+
+The agent runs: git diff 2b816c0 HEAD
+ new.js | 1 +
+ 1 file changed, 1 insertion(+)
+
+## One new commit only
+agent runs: 2, comments: 2
+**🔁 Re-review** — changes since `4d301f8`
+
+The agent runs: git diff 4d301f8 HEAD
+ new.js | 1 +
+ 1 file changed, 1 insertion(+)

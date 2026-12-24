@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { ForgeAdapter, PR } from '../forge/types.js';
 import { AgentUnavailableError, type AgentAdapter } from '../agents/index.js';
 import type { ReviewProfile } from '../config.js';
-import { sameChange } from './git.js';
+import { onNewBase, sameChange } from './git.js';
 import { resolveRubric } from '../rubric.js';
 import { buildPrompt, reReviewNote, lineCommentsNote } from '../prompt.js';
 import { resolveLearnings } from '../learnings.js';
@@ -110,7 +110,8 @@ export async function runReviewJob(
       securitySection = markdown + '\n\n---\n\n';
     }
     const rubric = await resolveRubric(dir);
-    const prompt = buildPrompt(rubric, repo, pr, profile, await resolveLearnings(dir)) + (sinceSha ? reReviewNote(sinceSha) : '')
+    const reviewed = sinceSha === undefined ? undefined : await onNewBase(dir, sinceSha);
+    const prompt = buildPrompt(rubric, repo, pr, profile, await resolveLearnings(dir)) + (sinceSha ? reReviewNote(sinceSha, reviewed) : '')
       + (lineComments ? lineCommentsNote() : '');
     const raw = (await agent.review({ cwd: dir, prompt, timeoutMs })).trim();
     const { summary, comments, error, listed } = splitReview(raw);

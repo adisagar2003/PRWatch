@@ -164,7 +164,15 @@ it('posts line comments with a fix, also when the summary is short', async () =>
   }]);
 }, 60_000);
 
-describe('a push with no new work', () => {
+/** An agent that runs the diff command that the prompt gives, and prints the result. The last command is the most exact. */
+const DIFF_AGENT = `
+  const { spawnSync } = require('node:child_process');
+  const prompt = process.argv.join(' ') + require('node:fs').readFileSync(0, 'utf8');
+  const range = [...prompt.matchAll(/git diff ((?:\\S+\\.\\.\\.|\\w{40} )HEAD)/g)].at(-1)[1].split(' ');
+  const { stdout, stderr } = spawnSync('git', ['diff', '--stat', ...range], { encoding: 'utf8' });
+  console.log('These are the files that changed in this PR:\\n' + stdout + stderr);`;
+
+describe('a push after the base branch changed', () => {
   const onPR = (...args: string[]) => {
     git('checkout', '-q', '--detach', 'refs/pull/42/head');
     git(...args);
@@ -198,6 +206,39 @@ describe('a push with no new work', () => {
     expect(await comments()).toHaveLength(REVIEWED_AGAIN);
   }, 60_000);
 
+  it.each([
+    ['"Update branch"', ['merge', '-q', '--no-edit', 'main']],
+    ['a rebase', ['rebase', '-q', 'main']],
+  ])('does not hide new work after %s: the agent gets only the new work', async (_name, command) => {
+    await pollOnce();
+    await onMain('login.js', 'export {};\n');
+    onPR(...command);
+    git('checkout', '-q', '--detach', 'refs/pull/42/head');
+    await onMain('new.js', 'export {};\n');
+    git('update-ref', 'refs/pull/42/head', 'HEAD');
+    git('checkout', '-q', 'main');
+    await script('claude', DIFF_AGENT);
+    await pollOnce();
+    const again = (await comments())[1];
+    expect(again).toContain('new.js');
+    expect(again).toContain('1 file changed');
+    expect(again).not.toContain('login.js'); // From main.
+    expect(again).not.toContain('retry.js'); // Reviewed before.
+  }, 60_000);
+
+  it('uses the old way when the old version conflicts with the new base branch', async () => {
+    await pollOnce();
+    await onMain('retry.js', 'export const limit = 5;\n');
+    git('checkout', '-q', '--detach', 'refs/pull/42/head');
+    git('merge', '-q', '--no-edit', '-X', 'ours', 'main');
+    git('update-ref', 'refs/pull/42/head', 'HEAD');
+    git('checkout', '-q', 'main');
+    await push('export const limit = (n) => n ?? 5;\n');
+    await script('claude', DIFF_AGENT);
+    await pollOnce();
+    expect((await comments())[1]).toContain('retry.js');
+  }, 60_000);
+
   it('is reviewed again when security checks are on, because they are for one exact commit', async () => {
     await fs.writeFile(path.join(dir, 'home', 'config.json'), '{"repos":["sample/atlas"],"notifications":false,"security":"builtin"}');
     await pollOnce();
@@ -226,13 +267,6 @@ describe('a push with no new work', () => {
 });
 
 describe('the diff command in the prompt', () => {
-  /** An agent that runs the command that the prompt gives, and prints the result. */
-  const DIFF_AGENT = `
-    const { spawnSync } = require('node:child_process');
-    const prompt = process.argv.join(' ') + require('node:fs').readFileSync(0, 'utf8');
-    const range = /git diff (\\S+\\.\\.\\.HEAD)/.exec(prompt)[1];
-    const { stdout, stderr } = spawnSync('git', ['diff', '--stat', range], { encoding: 'utf8' });
-    console.log('These are the files that changed in this PR:\\n' + stdout + stderr);`;
   const reviewed = async () => {
     await script('claude', DIFF_AGENT);
     await pollOnce();
