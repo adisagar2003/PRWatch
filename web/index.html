@@ -12,6 +12,7 @@
   <link rel="preload" as="font" href="fonts/GeistMono-Regular.woff2" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script defer src="scene.js"></script>
+  <script defer src="flags.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body id="top">
@@ -119,6 +120,10 @@
     <h2 id="quick-title">Get started</h2>
     <p class="requires">You’ll need Node.js 20+, a GitHub user signed in with <code>gh auth login</code>, and one agent CLI on your PATH.</p>
     <ol class="setup">
+      <li data-flag="check" hidden><h3>Check your computer</h3>
+        <p>You should see v20 or higher, then “Logged in to github.com”.</p>
+        <button class="cmd" aria-label="Copy the check command"><code>node -v &amp;&amp; gh auth status</code><svg aria-hidden="true"><use href="#copy"/></svg></button>
+      </li>
       <li><h3>Install PRWatch</h3>
         <button class="cmd long" aria-label="Copy the install command"><code>npm install -g https://github.com/adisagar2003/PRWatch/releases/download/v1.2.0/prwatch-1.2.0.tgz</code><svg aria-hidden="true"><use href="#copy"/></svg></button>
       </li>

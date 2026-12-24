@@ -1,0 +1,32 @@
+# Loop playbook
+
+How the improvement loop works. Update this file every 5 cycles, with evidence from [LOG.md](LOG.md).
+
+## Each cycle
+
+1. Read this file, the log, open PRs, CI and new comments. Fix broken work first.
+2. Pick one change. Order: security, bugs, review quality, ease of use, new features.
+3. Branch `claude/<topic>` from `main`. Write a failing test, then the code.
+4. Run `npm run typecheck` and `npm test`. Use the app with the flag on and off.
+5. Open a PR with proof in `docs/proof/<topic>/`.
+6. Merge when CI passes, unless the owner must decide. Check the Vercel deploy.
+7. Update the log.
+
+## The owner decides
+
+Leave the PR open if it changes agent permissions, automatic pushes, stored data or paid services.
+
+## Flags
+
+| Where | Turn on | Add a flag |
+|---|---|---|
+| Website | `?flags=name` in the URL | Add `data-flag="name" hidden` to the element |
+| App | Dashboard → Settings → Beta | Add it to `src/flags.ts` (waits for the app flags PR) |
+
+Flags are off by default. Remove a flag only after the owner approves the feature.
+
+## Working notes
+
+- Use one git worktree for each branch.
+- `kills the whole process tree on timeout` can fail in the cloud container, but passes in CI. Do not change the test.
+- Vercel deploys `web/` only. Read the deploy status with `gh api repos/adisagar2003/PRWatch/deployments`.
