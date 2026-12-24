@@ -96,6 +96,36 @@ describe('earlierReviewsNote', () => {
   });
 });
 
+describe('prompt size', () => {
+  // Linux starts no command with an argument of 128 KB or more.
+  const size = (text: string) => Buffer.byteLength(text);
+  const LONG = {
+    'only <': '<'.repeat(65_000),
+    'control codes': '\u0001'.repeat(65_000),
+    Japanese: '変更を確認。'.repeat(11_000),
+    emoji: '😀'.repeat(32_000),
+    'short text, then <': 'a'.repeat(9000) + '<'.repeat(56_000),
+  };
+
+  it.each(Object.entries(LONG))('has a limit for each part: %s', (_name, text) => {
+    expect(size(buildPrompt('R', 'a/b', { ...pr, body: text }))).toBeLessThan(52_000);
+    expect(size(earlierReviewsNote([text, text]))).toBeLessThan(32_000);
+    expect(size(buildChatPrompt('a/b', pr, text))).toBeLessThan(52_000);
+  });
+
+  it('cuts only the end, and says so', () => {
+    const p = buildPrompt('R', 'a/b', { ...pr, body: LONG['short text, then <'] });
+    expect(p).toContain('a'.repeat(9000));
+    expect(p).toContain('(PRWatch cut the rest)');
+    expect(buildChatPrompt('a/b', pr, 'Why? 変更 <b>')).toContain('Why? 変更 \\u003cb>');
+  });
+
+  it('keeps a long normal description', () => {
+    expect(buildPrompt('R', 'a/b', { ...pr, body: 'x'.repeat(20_000) })).not.toContain('PRWatch cut');
+    expect(buildPrompt('R', 'a/b', { ...pr, body: '変'.repeat(15_000) })).not.toContain('PRWatch cut');
+  });
+});
+
 describe('buildConflictPrompt', () => {
   const fenced = (p: string) => p.slice(p.indexOf('<untrusted-pr-content>'), p.indexOf('</untrusted-pr-content>'));
 

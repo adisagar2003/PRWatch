@@ -195,6 +195,18 @@ it('gives the agent its earlier reviews, so it can check the fixes', async () =>
   expect(await comments()).toHaveLength(3);
 }, 60_000);
 
+it('reviews a new push when the description tries to make the prompt too long', async () => {
+  // Hidden on GitHub. In the prompt, each < needs six characters.
+  await fs.writeFile(path.join(dir, 'body.txt'), `Small fix.\n<!-- ${'<'.repeat(60_000)} -->`);
+  await script('claude', `console.log(${JSON.stringify(REVIEW + ' Details. '.repeat(600))});`);
+  await pollOnce();
+  expect(await comments()).toHaveLength(1);
+  await push('export const limit = (n) => eval(n);\n');
+  await pollOnce();
+  expect(await log()).not.toContain('FAILED');
+  expect(await comments()).toHaveLength(2);
+}, 60_000);
+
 it('keeps code, reviews and logs private from other users of the computer', async () => {
   // An old version made these with open permissions.
   const home = path.join(dir, 'home');
