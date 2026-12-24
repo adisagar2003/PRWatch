@@ -1,0 +1,22 @@
+$ npx vitest run src/quiet-mentions.test.ts src/daemon/full-review.test.ts
+# before the fix
+   × answers a question one time, and notifies nobody 1161ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 5 skipped (6)
+# after the fix
+ ✓ src/quiet-mentions.test.ts > stops a mention, and keeps how the text looks 2ms
+ ✓ src/quiet-mentions.test.ts > does not change code, emails or versions 1ms
+ ✓ src/quiet-mentions.test.ts > keeps a link working 0ms
+ ✓ src/quiet-mentions.test.ts > is not fooled by text that only looks like code 1ms
+ ✓ src/quiet-mentions.test.ts > never offers a one-click fix with an invisible character in it 0ms
+ ✓ src/daemon/full-review.test.ts > reviews the PR code, hides secrets, and posts one time for each push 1198ms
+ ✓ src/daemon/full-review.test.ts > answers a question one time, and notifies nobody 1053ms
+ ✓ src/daemon/full-review.test.ts > reviews again without a failure after a stop in the middle of a review 896ms
+ ✓ src/daemon/full-review.test.ts > keeps the PR for later when the agent is signed out 898ms
+ ✓ src/daemon/full-review.test.ts > keeps the PR for later when the agent is at its usage limit 870ms
+ ✓ src/daemon/full-review.test.ts > runs one watcher at a time, and the second takes over when the first stops 5649ms
+      Tests  11 passed (11)
+
+# random text, compared with cmark-gfm, the Markdown parser that GitHub publishes
+120000 texts; real mention before: 34817; after: 0; code changed: 22649
+120000 texts; real mention before: 34834; after: 0; code changed: 22646
