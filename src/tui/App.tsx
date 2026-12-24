@@ -3,7 +3,7 @@ import { Box, Text, useApp, useInput } from 'ink';
 import { Menu } from './Menu.js';
 import { Banner } from './Banner.js';
 import { RepoPicker } from './RepoPicker.js';
-import { Dashboard, useDaemonData, reviewsOf } from './Dashboard.js';
+import { Dashboard, problem, useDaemonData, reviewsOf } from './Dashboard.js';
 import { BBox, Keys, theme, useNow, useTerminalSize } from './btop.js';
 import { prUrl } from './data.js';
 import { openUrl } from './open.js';
@@ -32,6 +32,7 @@ export function App({
   const width = Math.max(40, cols);
   const bodyHeight = Math.max(8, rows - 2);
   const list = reviewsOf(data);
+  const fix = problem(config, data);
   const empty = config.repos.length === 0 && list.length === 0;
 
   const update = (
@@ -100,10 +101,10 @@ export function App({
           <Box flexDirection="column" alignItems="center" justifyContent="center" height={bodyHeight - 2}>
             <Banner width={width - 6} />
             <Text> </Text>
-            <Text color={theme.text}>
+            {fix ? <Text color={theme.warn}>First, fix this: {fix}</Text> : <Text color={theme.text}>
               nothing watched yet · press <Text color={theme.key} bold>r</Text> to add a repo, then run{' '}
               <Text color={theme.title} bold>prw daemon</Text>
-            </Text>
+            </Text>}
           </Box>
         </BBox>
       ) : (

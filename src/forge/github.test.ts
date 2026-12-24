@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { GitHubForge, MARKER, headMarker, type Exec } from './github.js';
+import { GitHubForge, MARKER, ghProblem, headMarker, type Exec } from './github.js';
 
 function fakeExec(responses: Record<string, string>): { exec: Exec; calls: string[][] } {
   const calls: string[][] = [];
@@ -149,5 +149,19 @@ describe('GitHubForge', () => {
     ]);
     expect(calls[0].join(' ')).toContain('since=2026-07-22T00:00:00.000Z');
     expect(calls[0]).toContain('--paginate');
+  });
+});
+
+describe('ghProblem', () => {
+  const failing = (error: Error): Exec => async () => { throw error; };
+
+  it('is empty when gh is ready', async () => {
+    expect(await ghProblem(async () => ({ stdout: '' }))).toBeUndefined();
+  });
+
+  it('tells a missing gh from a signed-out one, because the fix is different', async () => {
+    const missing = Object.assign(new Error('spawn gh ENOENT'), { code: 'ENOENT' });
+    expect(await ghProblem(failing(missing))).toBe('gh is not installed → https://cli.github.com');
+    expect(await ghProblem(failing(new Error('gh exited 1')))).toBe('gh is not logged in → gh auth login');
   });
 });

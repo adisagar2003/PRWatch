@@ -10,8 +10,9 @@ import type { AgentAuth } from '../agents/index.js';
 
 let tmp: string;
 let auth: AgentAuth = 'ok';
+let gh: string | undefined;
 
-vi.mock('../forge/github.js', () => ({ checkGhAuth: async () => true, listUserRepos: async () => [] }));
+vi.mock('../forge/github.js', () => ({ ghProblem: async () => gh, listUserRepos: async () => [] }));
 vi.mock('../agents/index.js', () => ({
   getAgent: (name: string) => ({ name, loginHint: `${name} login`, checkAuth: async () => auth }),
   detectInstalledAgents: async () => [],
@@ -26,6 +27,7 @@ beforeEach(async () => {
   tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'prwatch-test-'));
   process.env.PRWATCH_HOME = tmp;
   auth = 'ok';
+  gh = undefined;
 });
 
 afterEach(async () => {
@@ -207,4 +209,30 @@ it('keeps dashboard security changes when the terminal updates another setting',
   await settle(100);
   expect(JSON.parse(await fs.readFile(file, 'utf8')).security).toBe('full');
   unmount();
+});
+
+describe('a new user', () => {
+  it('sees what to fix first, and then how to add a repo', async () => {
+    gh = 'gh is not installed → https://cli.github.com';
+    auth = 'missing';
+    const { lastFrame } = app({ repos: [] });
+    await settle();
+    expect(plain(lastFrame())).toContain('gh is not installed → https://cli.github.com');
+    expect(plain(lastFrame())).not.toContain('press r');
+
+    gh = undefined; // Fixed in another terminal: no restart is necessary.
+    await settle(3300);
+    expect(plain(lastFrame())).toContain('claude is not installed → press a to choose another');
+
+    auth = 'ok';
+    await settle(3300);
+    expect(plain(lastFrame())).toContain('press r to add a repo');
+  }, 12_000);
+
+  it('does not ask for a login that opencode does not need', async () => {
+    auth = 'not-authed';
+    const { lastFrame } = app({ repos: [], agent: 'opencode' });
+    await settle();
+    expect(plain(lastFrame())).toContain('press r to add a repo');
+  });
 });
