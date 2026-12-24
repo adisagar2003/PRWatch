@@ -8,6 +8,7 @@ import { BBox, Keys, keyLines, theme, useNow, useTerminalSize } from './btop.js'
 import { prUrl } from './data.js';
 import { openUrl } from './open.js';
 import { updateConfig, type Config, type AgentName } from '../config.js';
+import { installService, serviceInstalled, uninstallService } from '../service.js';
 import { detectInstalledAgents } from '../agents/index.js';
 
 type Screen = 'dashboard' | 'repos' | 'repos-add' | 'agent' | 'service';
@@ -151,7 +152,7 @@ export function App({
       )}
       {screen === 'service' && (
         <BBox title="service" width={width} height={bodyHeight}>
-          <ServiceInstaller onDone={(msg) => { setMessage(msg); setScreen('dashboard'); }} />
+          <ServiceScreen onDone={(msg) => { setMessage(msg); setScreen('dashboard'); }} />
         </BBox>
       )}
 
@@ -174,12 +175,25 @@ function AgentPicker({ onPick }: { onPick: (name: AgentName) => void }) {
   return <Menu items={installed} onSelect={(item) => onPick(item as AgentName)} />;
 }
 
-function ServiceInstaller({ onDone }: { onDone: (msg: string) => void }) {
-  useEffect(() => {
-    void import('../service.js')
-      .then((m) => m.installService())
-      .then((p) => onDone(`service installed: ${p}`))
-      .catch((e) => onDone(`service install failed: ${(e as Error).message}`));
-  }, []);
-  return <Text color={theme.dim}>installing service…</Text>;
+function ServiceScreen({ onDone }: { onDone: (msg: string) => void }) {
+  const [installed, setInstalled] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void serviceInstalled().then(setInstalled); }, []);
+  if (installed === null) return null;
+  if (busy) return <Text color={theme.dim}>one moment…</Text>;
+  const act = (run: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    run().then(() => onDone(done)).catch((e) => onDone(`service: ${(e as Error).message}`));
+  };
+  return (
+    <>
+      <Text color={theme.dim}>{installed ? 'PRWatch starts at login' : 'start PRWatch now, and at login'}</Text>
+      <Menu
+        items={installed ? ['install again', 'stop and remove'] : ['install']}
+        onSelect={(_item, index) => (index === 0
+          ? act(() => installService(), 'service installed')
+          : act(() => uninstallService(), 'service stopped and removed'))}
+      />
+    </>
+  );
 }

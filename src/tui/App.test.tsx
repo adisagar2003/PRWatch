@@ -15,6 +15,13 @@ let auth: AgentAuth = 'ok';
 let gh: string | undefined;
 
 vi.mock('../forge/github.js', () => ({ ghProblem: async () => gh, listUserRepos: async () => [] }));
+let installed = false;
+const service = vi.fn();
+vi.mock('../service.js', () => ({
+  serviceInstalled: async () => installed,
+  installService: async () => { service('install'); },
+  uninstallService: async () => { service('uninstall'); },
+}));
 vi.mock('../agents/index.js', () => ({
   getAgent: (name: string) => ({ name, loginHint: `${name} login`, checkAuth: async () => auth }),
   detectInstalledAgents: async () => [],
@@ -300,6 +307,28 @@ describe('App dashboard', () => {
     expect(plain(lastFrame())).toContain('stopped watching a/b');
     await press('\r');
     expect(await saved()).toEqual(['c/d']);
+    unmount();
+  });
+
+  it('asks before it installs the service, and can remove it', async () => {
+    installed = false;
+    service.mockClear();
+    const { stdin, lastFrame, unmount } = app();
+    await settle();
+    const press = async (...keys: string[]) => { for (const key of keys) { stdin.write(key); await settle(60); } };
+    await press('i');
+    expect(plain(lastFrame())).toContain('❯ install');
+    expect(service).not.toHaveBeenCalled();
+    await press('\r');
+    expect(service.mock.calls).toEqual([['install']]);
+    expect(plain(lastFrame())).toContain('service installed');
+
+    installed = true;
+    await press('i');
+    expect(plain(lastFrame())).toContain('❯ install again');
+    await press(`${ESC}[B`, '\r');
+    expect(service.mock.calls).toEqual([['install'], ['uninstall']]);
+    expect(plain(lastFrame())).toContain('service stopped and removed');
     unmount();
   });
 

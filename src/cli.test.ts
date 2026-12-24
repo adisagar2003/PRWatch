@@ -22,7 +22,7 @@ it('prints help and lists every command', () => {
   for (const args of [['--help'], ['-h'], ['help'], ['dashboard', '--help'], ['daemon', '-h']]) {
     const { status, stdout } = prw(...args);
     expect(status).toBe(0);
-    for (const command of ['prw daemon', 'prw dashboard', 'prw service install', 'prw --version']) {
+    for (const command of ['prw daemon', 'prw dashboard', 'prw service install', 'prw service uninstall', 'prw --version']) {
       expect(stdout).toContain(command);
     }
   }
