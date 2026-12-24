@@ -1,0 +1,38 @@
+BEFORE (main, new tests)
+ × src/security/guard.test.ts > guardCheckout > drops instructions that the PR adds in a non-English folder 322ms
+   → expected [] to deeply equal [ 'café/CLAUDE.md', …(1) ]
+ × src/security/guard.test.ts > guardCheckout > drops instructions that the PR adds in a folder name with quotes, a tab and a backslash 313ms
+   → expected [] to deeply equal [ 'a "b"\t\c/CLAUDE.md' ]
+ × src/daemon/full-review.test.ts > with security on, the agent sees no instructions that the PR adds 923ms
+   → expected 'Seen: café/CLAUDE.md, .claude' to be 'Seen: none' // Object.is equality
+ × src/security/guard.test.ts > guardCheckout > drops instructions that the PR adds in a binary file in a non-English folder 243ms
+   → expected [] to deeply equal [ 'café/CLAUDE.md' ]
+ × src/security/guard.test.ts > guardCheckout > drops instructions that the PR adds in a binary file with a name that looks like two names 243ms
+   → expected [] to deeply equal [ Array(2) ]
+ × src/security/guard.test.ts > guardCheckout > drops a link that gives the agent a settings folder with another name 364ms
+   → expected [] to deeply equal [ '.claude' ]
+ × src/security/guard.test.ts > guardCheckout > drops instructions with other upper and lower case letters 228ms
+   → expected [] to deeply equal [ '.Claude/settings.json', …(2) ]
+ × src/security/guard.test.ts > guardCheckout > drops a file that the PR renames to a/CLAUDE.md 349ms
+   → expected [] to deeply equal [ 'a/CLAUDE.md' ]
+ × src/security/guard.test.ts > guardCheckout > drops a file that the PR renames to b/CLAUDE.md 371ms
+   → expected [] to deeply equal [ 'b/CLAUDE.md' ]
+ × src/security/guard.test.ts > guardCheckout > drops a file that the PR renames to b/café/CLAUDE.md 343ms
+   → expected [] to deeply equal [ 'b/café/CLAUDE.md' ]
+ ✓ src/security/guard.test.ts > guardCheckout > restores the default branch's agent instructions and drops ones the PR adds 236ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  10 failed | 1 passed | 25 skipped (36)
+
+AFTER (this PR)
+ ✓ src/security/guard.test.ts > guardCheckout > drops instructions that the PR adds in a non-English folder 297ms
+ ✓ src/security/guard.test.ts > guardCheckout > drops instructions that the PR adds in a folder name with quotes, a tab and a backslash 320ms
+ ✓ src/daemon/full-review.test.ts > with security on, the agent sees no instructions that the PR adds 988ms
+ ✓ src/security/guard.test.ts > guardCheckout > drops instructions that the PR adds in a binary file in a non-English folder 241ms
+ ✓ src/security/guard.test.ts > guardCheckout > drops instructions that the PR adds in a binary file with a name that looks like two names 246ms
+ ✓ src/security/guard.test.ts > guardCheckout > drops a link that gives the agent a settings folder with another name 345ms
+ ✓ src/security/guard.test.ts > guardCheckout > drops instructions with other upper and lower case letters 249ms
+ ✓ src/security/guard.test.ts > guardCheckout > drops a file that the PR renames to a/CLAUDE.md 376ms
+ ✓ src/security/guard.test.ts > guardCheckout > drops a file that the PR renames to b/CLAUDE.md 290ms
+ ✓ src/security/guard.test.ts > guardCheckout > drops a file that the PR renames to b/café/CLAUDE.md 323ms
+ ✓ src/security/guard.test.ts > guardCheckout > restores the default branch's agent instructions and drops ones the PR adds 267ms
+      Tests  11 passed | 25 skipped (36)
