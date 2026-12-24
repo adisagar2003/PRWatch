@@ -4,7 +4,7 @@ import { BBox, Segs, Spinner, cell, dot, fitSegs, theme, type Seg } from './btop
 import { DAY_MS, ago, duration, inWindow, recentReviews, tally } from './data.js';
 import { loadState, type ReviewRecord, type State } from '../state.js';
 import { tailLog, parseLog, type LogEntry } from '../daemon/log.js';
-import { watcherRuns } from '../daemon/one-watcher.js';
+import { checkedRecently, watcherRuns } from '../daemon/one-watcher.js';
 import { pollProblem, repoProblem } from '../daemon/repo-problem.js';
 import { ghProblem } from '../forge/github.js';
 import { getAgent, type AgentAuth } from '../agents/index.js';
@@ -96,10 +96,8 @@ function untilReady(check: () => Promise<{ ready: boolean; show: () => void }>):
 
 export const reviewsOf = (data: DaemonData): ReviewRecord[] => recentReviews(data.state?.history ?? []);
 
-/** A recent check also counts, because a watcher from an old version has no socket. */
 export function isRunning({ up, state }: DaemonData, config: Config, now: Date): boolean {
-  const t = state?.lastTickAt;
-  return up || !!t && now.getTime() - Date.parse(t) < config.pollIntervalMinutes * 60_000 + 30_000;
+  return up || checkedRecently(state?.lastTickAt, config.pollIntervalMinutes, now);
 }
 
 export function Dashboard({

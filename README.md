@@ -59,7 +59,7 @@ prw --help            # list the commands
 
 ### Local dashboard
 
-Use `prw` and press **r** to choose repositories, then run `prw dashboard`. This separate process reads GitHub through the signed-in `gh` CLI and reads local review history. It works without starting the daemon. The page refreshes roughly once a minute. Press Ctrl+C in the terminal to stop it.
+Use `prw` and press **r** to choose repositories, then run `prw dashboard`. This separate process reads GitHub through the signed-in `gh` CLI and reads local review history. It works without starting the daemon, and shows **Reviews off** and what to do when new PRs get no review. The page refreshes roughly once a minute. Press Ctrl+C in the terminal to stop it.
 
 The server listens on a random loopback port. Treat its unique URL as private. Pass `--no-open` to print it without launching a browser. No GitHub token goes to the page.
 
