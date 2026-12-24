@@ -131,10 +131,11 @@ export function lineCommentsNote(): string {
 
 After the review, add line comments for the issues that point at specific changed lines, as ONE fenced block tagged prwatch-comments containing a JSON array:
 \`\`\`prwatch-comments
-[{"path": "src/a.ts", "line": 42, "body": "Why it is a problem.", "suggestion": "replacement code for that line"}]
+[{"path": "src/a.ts", "line": 42, "code": "the code on that line now", "body": "Why it is a problem.", "suggestion": "replacement code for that line"}]
 \`\`\`
 - "line" is the line number in the NEW version of the file, and must be a line this PR added or changed (or right next to one).
-- For a fix spanning lines, add "startLine"; "suggestion" then replaces lines startLine..line. Omit "suggestion" when there is no drop-in fix.
+- "code" is an exact copy of that line. PRWatch uses it to correct a wrong line number.
+- For a fix spanning lines, add "startLine"; "code" is then lines startLine..line, and "suggestion" replaces them. Omit "suggestion" when there is no drop-in fix.
 - At most 20 entries. Output [] if no issue maps to a line. The block is removed from the summary before posting.`;
 }
 

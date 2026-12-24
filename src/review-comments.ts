@@ -10,6 +10,8 @@ import { unquotePath } from './git-path.js';
 export interface AgentLineComment extends LineComment {
   /** Replacement text for lines startLine..line, posted as a one-click suggestion. */
   suggestion?: string;
+  /** The text of startLine..line now, to check the numbers. */
+  code?: string;
 }
 
 export const MAX_LINE_COMMENTS = 20;
@@ -77,10 +79,10 @@ function newPath(header: string): string | undefined {
   return p.startsWith('b/') ? p.slice(2) : undefined;
 }
 
-/** For each file in a unified diff: new-side line numbers GitHub accepts comments on. */
-export function commentableLines(diff: string): Map<string, Set<number>> {
-  const files = new Map<string, Set<number>>();
-  let lines: Set<number> | undefined;
+/** For each file in a unified diff: new-side line numbers GitHub accepts comments on, with their text. */
+export function commentableLines(diff: string): Map<string, Map<number, string>> {
+  const files = new Map<string, Map<number, string>>();
+  let lines: Map<number, string> | undefined;
   let next = 0;
   let prev = '';
   // File headers only come before a file's first hunk; inside one, "--- x" / "+++ y" are content.
@@ -93,23 +95,43 @@ export function commentableLines(diff: string): Map<string, Set<number>> {
       // Deleted files have no new side to comment on.
       const target = newPath(raw);
       lines = undefined;
-      if (target !== undefined) files.set(target, (lines = new Set()));
+      if (target !== undefined) files.set(target, (lines = new Map()));
     } else if (raw.startsWith('@@')) {
       inHeader = false;
       if (lines) next = Number(/\+(\d+)/.exec(raw)?.[1] ?? 0);
     } else if (lines && next > 0 && (raw.startsWith(' ') || raw.startsWith('+'))) {
-      lines.add(next++);
+      lines.set(next++, raw.slice(1));
     }
     prev = raw;
   }
   return files;
 }
 
-/** Keep comments whose every line is in the diff; ranges may not span a gap between hunks. */
-export function keepInDiff<T extends LineComment>(
-  comments: T[], diff: Map<string, Set<number>>,
-): { kept: T[]; dropped: number } {
-  const kept = comments.filter((c) => {
+/**
+ * Agents often count lines wrong, and one click on a fix then replaces the wrong code. So move the
+ * comment to the code that the agent named. If it is not clear which code that is, remove the fix.
+ */
+export function onTheRightLine(c: AgentLineComment, diff: Map<string, Map<number, string>>): AgentLineComment {
+  const { code, ...comment } = c;
+  const lines = diff.get(c.path);
+  // Agents often change the spaces at the start.
+  const wanted = typeof code === 'string' ? code.replace(/\r?\n$/, '').split('\n').map((l) => l.trim()) : [''];
+  if (!lines || wanted.join('') === '') return comment;
+  const start = c.startLine ?? c.line;
+  const isAt = (n: number) => wanted.every((text, i) => lines.get(n + i)?.trim() === text);
+  if (wanted.length !== c.line - start + 1) return { ...comment, suggestion: undefined };
+  if (isAt(start)) return comment;
+  const found = [...lines.keys()].filter(isAt);
+  if (found.length !== 1) return { ...comment, suggestion: undefined };
+  const move = found[0] - start;
+  return { ...comment, line: c.line + move, ...(c.startLine !== undefined && { startLine: c.startLine + move }) };
+}
+
+/** Correct the line numbers, then keep comments whose every line is in the diff; ranges may not span a gap between hunks. */
+export function keepInDiff(
+  comments: AgentLineComment[], diff: Map<string, Map<number, string>>,
+): { kept: AgentLineComment[]; dropped: number } {
+  const kept = comments.map((c) => onTheRightLine(c, diff)).filter((c) => {
     const lines = diff.get(c.path);
     if (!lines) return false;
     for (let l = c.startLine ?? c.line; l <= c.line; l++) if (!lines.has(l)) return false;

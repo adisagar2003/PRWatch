@@ -145,7 +145,7 @@ If you write a name wrong, such as `securty`, PRWatch ignores that setting and t
 | `reReviewOnPush` | `true` | After the first review, review again whenever the author pushes, scoped to the commits since the last review. Pushes between polls are batched into one re-review. |
 | `notifications` | `true` | Desktop notification when a review is posted, or when one is abandoned after its retries (macOS `osascript`, Linux `notify-send`; no-op elsewhere). Set to `false` on headless machines. |
 | `security` | `off` | Choose `builtin` or `full` for an independent [security review](#security-review) in the same comment. |
-| `lineComments` | `false` | Also post issues as comments on the changed lines, with one-click **suggested fixes**. The summary comment is unchanged. Comments on lines outside the diff are dropped. |
+| `lineComments` | `false` | Also post issues as comments on the changed lines, with one-click **suggested fixes**. The summary comment is unchanged. PRWatch compares the agent's copy of the code with the diff, and corrects a wrong line number or removes the fix. Comments on lines outside the diff are dropped. |
 | `profile` | `"chill"` | How much the review reports: `quiet` (Critical/Major only), `chill` (the rubric as written), `assertive` (minor issues too). Applies on top of any rubric, including repo overrides. |
 | `chat` | `false` | Answer `@prwatch …` questions in PR comments. See [Chat](#chat). |
 

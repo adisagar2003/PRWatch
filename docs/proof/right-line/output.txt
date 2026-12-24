@@ -1,0 +1,53 @@
+Real watcher with a fake agent that counts one line wrong. The real file:
+
+export function run(n) {
+  const limit = n || 3;
+  const wait = 100;
+  return { limit, wait };
+}
+
+The click is simulated: it replaces the line of the comment with the fix, as GitHub does.
+
+=== BEFORE (main) ===
+
+Agent: {"path":"retry.js","line":3,"code":"const limit = n || 3;","body":"Zero gives three.","suggestion":"  const limit = n ?? 3;"}
+Posted on line 3, which is: const wait = 100;
+The file after one click on "Commit suggestion":
+
+export function run(n) {
+  const limit = n || 3;
+  const limit = n ?? 3;
+  return { limit, wait };
+}
+
+Agent: {"path":"retry.js","line":4,"code":"return retry(limit);","body":"Not in this file.","suggestion":"  return retry(limit, 0);"}
+Posted on line 4, which is: return { limit, wait };
+The file after one click on "Commit suggestion":
+
+export function run(n) {
+  const limit = n || 3;
+  const wait = 100;
+  return retry(limit, 0);
+}
+
+
+
+=== AFTER (this PR) ===
+
+Agent: {"path":"retry.js","line":3,"code":"const limit = n || 3;","body":"Zero gives three.","suggestion":"  const limit = n ?? 3;"}
+Posted on line 2, which is: const limit = n || 3;
+The file after one click on "Commit suggestion":
+
+export function run(n) {
+  const limit = n ?? 3;
+  const wait = 100;
+  return { limit, wait };
+}
+
+Agent: {"path":"retry.js","line":4,"code":"return retry(limit);","body":"Not in this file.","suggestion":"  return retry(limit, 0);"}
+Posted on line 4, which is: return { limit, wait };
+The file after one click on "Commit suggestion":
+
+(no fix, so no button)
+
+
