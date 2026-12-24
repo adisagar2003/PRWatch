@@ -271,6 +271,8 @@ async function waitForTurn(log: (msg: string) => void): Promise<void> {
 }
 
 export async function startDaemon(): Promise<never> {
+  // Clones, logs and reviews can be from private repos, so only this user can read the new files.
+  process.umask(0o077);
   await ensureDirs();
   await ensureHomeRubric();
   const file = createLogger();

@@ -64,6 +64,18 @@ function safeToPost(text: string): string {
   return out;
 }
 
+/** The temporary folder is shared, so another user could read the text, or make a file with a known name first. */
+async function withPrivateFile(text: string, use: (file: string) => Promise<unknown>): Promise<void> {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'prwatch-'));
+  try {
+    const file = path.join(dir, 'body');
+    await fs.writeFile(file, text, { mode: 0o600 });
+    await use(file);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+}
+
 /** The local branch to compare a PR with. The prompts name it. */
 export const DIFF_BASE = 'prwatch-base';
 
@@ -200,13 +212,8 @@ export class GitHubForge implements ForgeAdapter {
   }
 
   async postComment(repo: string, pr: number, body: string): Promise<void> {
-    const file = path.join(os.tmpdir(), `prwatch-comment-${pr}-${process.pid}.md`);
-    await fs.writeFile(file, safeToPost(body));
-    try {
-      await this.exec('gh', ['pr', 'comment', String(pr), '--repo', repo, '--body-file', file]);
-    } finally {
-      await fs.rm(file, { force: true });
-    }
+    await withPrivateFile(safeToPost(body), (file) =>
+      this.exec('gh', ['pr', 'comment', String(pr), '--repo', repo, '--body-file', file]));
   }
 
   async getDiff(repo: string, baseRef: string, headSha: string): Promise<string> {
@@ -252,14 +259,8 @@ export class GitHubForge implements ForgeAdapter {
         body: safeToPost(c.body),
       })),
     };
-    const file = path.join(os.tmpdir(), `prwatch-review-${pr}-${process.pid}.json`);
-    await fs.writeFile(file, JSON.stringify(payload));
-    try {
-      await this.exec('gh', [
-        'api', '-X', 'POST', `repos/${repo}/pulls/${pr}/reviews`, '--input', file,
-      ]);
-    } finally {
-      await fs.rm(file, { force: true });
-    }
+    await withPrivateFile(JSON.stringify(payload), (file) => this.exec('gh', [
+      'api', '-X', 'POST', `repos/${repo}/pulls/${pr}/reviews`, '--input', file,
+    ]));
   }
 }

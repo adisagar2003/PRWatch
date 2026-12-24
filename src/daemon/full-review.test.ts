@@ -145,6 +145,30 @@ it('reviews the PR code, hides secrets, and posts one time for each push', async
   expect(posted[1]).toContain('n ?? 3');
 }, 60_000);
 
+it('keeps code, reviews and logs private from other users of the computer', async () => {
+  // An old version made these with open permissions.
+  const home = path.join(dir, 'home');
+  for (const name of ['cache', 'logs']) {
+    await fs.mkdir(path.join(home, name));
+    await fs.chmod(path.join(home, name), 0o755);
+  }
+  await fs.writeFile(path.join(home, 'config.json'), '{"repos":["sample/atlas"],"notifications":false,"lineComments":true}');
+  // Each program writes down the permissions that it sees.
+  const note = `const note = (...files) => { const f = require('node:fs'); for (const x of files) f.appendFileSync(
+    ${JSON.stringify(path.join(dir, 'modes.txt'))}, (f.statSync(x).mode & 0o077) + ' ' + x + '\\n'); };\n`;
+  await script('claude', `${note} note('.', 'retry.js', '..', '../../logs', '../../logs/daemon.log', '../../state.json');
+    console.log(${JSON.stringify(`${REVIEW}\n\n\`\`\`prwatch-comments\n[{"path":"retry.js","line":1,"body":"Use ??"}]\n\`\`\``)});`);
+  await script('gh', `${note} { const a = process.argv; const i = Math.max(a.indexOf('--body-file'), a.indexOf('--input'));
+    if (i > 0) note(a[i + 1], require('node:path').dirname(a[i + 1])); }\n${GH}`);
+  await pollOnce();
+  expect(await comments()).toHaveLength(1);
+  const modes = (await fs.readFile(path.join(dir, 'modes.txt'), 'utf8')).trim().split('\n');
+  expect(modes).toHaveLength(10);
+  expect(modes.filter((line) => !line.startsWith('0 '))).toEqual([]);
+  // The files that PRWatch gave to gh are gone.
+  for (const line of modes.slice(6)) await expect(fs.stat(line.slice(2))).rejects.toThrow('ENOENT');
+}, 60_000);
+
 it('reviews a PR that is opened directly after the user adds its repo', async () => {
   const config = (repos: string[]) => fs.writeFile(path.join(dir, 'home', 'config.json'),
     JSON.stringify({ repos, notifications: false, pollIntervalMinutes: 0.03 }));
