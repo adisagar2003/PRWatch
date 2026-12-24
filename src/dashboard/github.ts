@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { ghProblem } from '../forge/github.js';
 import { runCommand } from '../run-command.js';
 import { loadConfig } from '../config.js';
 import { loadState } from '../state.js';
@@ -103,22 +104,31 @@ export async function snapshot() {
   const open: ReturnType<typeof summarize>[] = [];
   const merged: ReturnType<typeof mergedRow>[] = [];
   const warnings: string[] = [];
+  const failed: string[] = [];
   for (const repo of repos) {
     const [active, archive] = await Promise.allSettled([
       list<Pull>(repo, 'OPEN', since),
       list<Merge>(repo, 'MERGED', since),
     ]);
+    if (active.status === 'rejected' && archive.status === 'rejected') {
+      failed.push(repo);
+      continue;
+    }
     if (active.status === 'fulfilled') {
       const { nodes, main, truncated } = active.value;
       open.push(...nodes.map((p) => summarize(repo, main, p, local.history ?? [], config.security)));
       if (truncated) warnings.push(repo + ' · Only the first 600 open PRs are shown.');
-    } else warnings.push(repo + ' · Open PRs unavailable. Check gh auth status and repository access.');
+    } else warnings.push(repo + ' · Open PRs unavailable.');
     if (archive.status === 'fulfilled') {
       merged.push(...archive.value.nodes.map((p) => mergedRow(repo, p)));
       if (archive.value.truncated) warnings.push(repo + ' · Merge history is partial.');
     } else warnings.push(repo + ' · Merge history unavailable. Totals may be incomplete.');
   }
+  const problem = failed.length ? await ghProblem() : undefined;
+  // One message about gh is enough. Without one, the repo itself is the likely cause.
+  if (!problem) warnings.push(...failed.map((repo) => repo + ' · Could not load. Check the repo name and your access.'));
   return {
+    ...(failed.length ? { failed, ...(problem ? { problem } : {}) } : {}),
     repos,
     open,
     merged: merged.sort((a, b) => Date.parse(b.merged) - Date.parse(a.merged)),

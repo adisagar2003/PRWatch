@@ -13,7 +13,8 @@
 | 7 | A signed-out agent does not use up the attempts of a PR | none (bug fix) | [34](https://github.com/adisagar2003/PRWatch/pull/34) | Merged. CI passed. | Test the real CLI first. `opencode` works with no login, so a check before the review would block valid users. |
 | 8 | The first screen says what to fix: `gh` missing, `gh` signed out, or no agent | none (bug fix) | [35](https://github.com/adisagar2003/PRWatch/pull/35) | Merged. CI passed. | Start the app with nothing installed. The old advice named a command that the user did not have. |
 | 9 | Add any repo by name or GitHub link, also a team repo | none (bug fix) | [36](https://github.com/adisagar2003/PRWatch/pull/36) | Merged. CI passed. | Read the code around a small bug. The larger bug was next to it: team repos could not be added. |
-| 10 | PR text cannot leave its "untrusted" block in the review and chat prompts | none (security fix) | [37](https://github.com/adisagar2003/PRWatch/pull/37) | Merge when CI passes. | One prompt was already safe, and two were not. Use one shared function for a safety rule. |
+| 10 | PR text cannot leave its "untrusted" block in the review and chat prompts | none (security fix) | [37](https://github.com/adisagar2003/PRWatch/pull/37) | Merged. CI passed. | One prompt was already safe, and two were not. Use one shared function for a safety rule. |
+| 11 | The dashboard shows one message, not false zeros, when GitHub gives no data | none (bug fix) | [38](https://github.com/adisagar2003/PRWatch/pull/38) | Merge when CI passes. | Test the Retry button too. The server kept the failure for 60 seconds. |
 
 ## Review after cycle 10
 
@@ -39,6 +40,5 @@
 - Review quality: a second pass that tries to disprove each finding (uses more agent calls, so the owner decides).
 - Bug: after 3 failed reviews, a PR is never reviewed again, even after a new push (stored data, so the owner decides).
 - Next: add the fake full review to the repo and to CI.
-- Bug: if `gh` fails, the dashboard shows 0 open PRs, as if the data were real.
 - Bug: a wrong repo name that is already in `config.json` fails at every check, with only "Not Found" in the log.
 - Bug: in a narrow terminal, one letter of the welcome text is missing.

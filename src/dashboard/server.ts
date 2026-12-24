@@ -50,7 +50,8 @@ export async function serve(load = snapshot, proof = readProof) {
       const data = await request;
       if (pending === request) {
         latest = data;
-        expires = Date.now() + 60_000;
+        // Do not keep a failure, so Retry works as soon as the user fixes it.
+        expires = data.failed ? 0 : Date.now() + 60_000;
       }
       return data;
     } finally {
