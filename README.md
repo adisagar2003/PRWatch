@@ -73,6 +73,7 @@ The server listens on a random loopback port. Treat its unique URL as private. P
   - **Medium** covers other changes, including normal server code, dependency updates and large diffs without sensitive paths. Seek independent review and human sign-off.
 
   These are path and size estimates. They cannot establish test quality, CSS isolation or runtime impact. SecurityWatch evaluates the diff separately. Review recommendations do not enforce GitHub permissions or approvals.
+- **PRWatch review** on a PR page shows what PRWatch did: done, failed, not yet, or none because the PR was opened before the watch. **GitHub approval** is the approval of a person on GitHub.
 - **Light and dark** follow your system. Use the sun or moon button to override it. PRWatch remembers the choice in a cookie on `127.0.0.1`.
 - **Ready** requires low risk, passing head CI, a clean merge into the default branch and clear full security evidence matching both revisions. Drafts and outstanding review requirements stay out. It is a manual review cue. The dashboard cannot merge or approve PRs.
 - **Recently merged** looks for PNG, JPEG, GIF, WebP or MP4 files in `docs/proof/` among the first 100 changed paths. It fetches matching media at the merge commit through `gh`, up to 16 MiB. The GitHub link is available even without media.

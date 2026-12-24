@@ -31,7 +31,8 @@
 | 25 | "Update branch" or a rebase does not start a new paid review. Fifth playbook review | none (bug fix) | [52](https://github.com/adisagar2003/PRWatch/pull/52) | Merged. CI passed. | List what a user does on GitHub, and count the agent runs for each action. |
 | 26 | A re-review after "Update branch" or a rebase gets only the new work | none (bug fix) | [53](https://github.com/adisagar2003/PRWatch/pull/53) | Merged. CI passed. | Git can do this work: `git merge-tree` puts the old version on the new base branch. |
 | 27 | A PR that is opened directly after its repo is added gets a review. The watcher says when older PRs get none | none (bug fix) | [54](https://github.com/adisagar2003/PRWatch/pull/54) | Merged. CI passed. | Test what a new user has: a PR that is already open, and a watcher that already runs. |
-| 28 | The dashboard says when new PRs get no review, and what to do | none (bug fix: a green dot showed also with no watcher) | [55](https://github.com/adisagar2003/PRWatch/pull/55) | Merge when CI passes. | A green status must check the real thing. Also test a page while the other part of the app is stopped. |
+| 28 | The dashboard says when new PRs get no review, and what to do | none (bug fix: a green dot showed also with no watcher) | [55](https://github.com/adisagar2003/PRWatch/pull/55) | Merged. CI passed. | A green status must check the real thing. Also test a page while the other part of the app is stopped. |
+| 29 | A PR page in the dashboard shows what PRWatch did with the PR | none (bug fix: "Review: No decision" was wrong for a user) | [56](https://github.com/adisagar2003/PRWatch/pull/56) | Merge when CI passes. | On each page, ask: does it answer the first question of a user? Here: did PRWatch review this PR? |
 
 ## Review after cycle 25
 
@@ -87,3 +88,4 @@
 - Ease of use: with security checks off (the default), no PR is ever "Ready" in the dashboard. The README and a test say that this is intended, so the owner decides.
 - Bug: remove a repo and add it again later, and all PRs from the time between get a paid review. Found by reading the code (stored data, so the owner decides).
 - New feature: `prw review <PR link>` for a PR that was open before (behind a flag, so it waits for PR 27).
+- Ease of use: a row on the Review jobs page has no title, no link and no reason for a failure.

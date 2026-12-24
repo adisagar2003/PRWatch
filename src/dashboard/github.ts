@@ -141,7 +141,7 @@ export async function snapshot() {
     }
     if (active.status === 'fulfilled') {
       const { nodes, main, truncated } = active.value;
-      open.push(...nodes.map((p) => summarize(repo, main, p, local.history ?? [], config.security)));
+      open.push(...nodes.map((p) => summarize(repo, main, p, local.history ?? [], config.security, local.repos[repo])));
       if (truncated) warnings.push(repo + ' · Only the first 600 open PRs are shown.');
     } else warnings.push(repo + ' · Open PRs unavailable.');
     if (archive.status === 'fulfilled') {
