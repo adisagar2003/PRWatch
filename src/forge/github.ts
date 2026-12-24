@@ -101,6 +101,8 @@ export class GitHubForge implements ForgeAdapter {
   }
 
   async clone(repo: string, pr: number, dir: string): Promise<string> {
+    // A stop in the middle of a job leaves the old clone, and git refuses a folder that is not empty.
+    await fs.rm(dir, { recursive: true, force: true });
     await this.exec('gh', ['repo', 'clone', repo, dir, '--', '--depth', '50']);
     // Not `gh pr checkout`: shallow clones are implicitly single-branch, so it
     // cannot create a tracking branch. refs/pull/N/head also covers fork PRs.
