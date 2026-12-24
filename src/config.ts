@@ -106,6 +106,44 @@ function validateConfig(c: unknown): Config {
   return merged;
 }
 
+/** How many letters to add, remove or change to get from a to b. */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+
+/** The setting that the user probably meant. */
+function closestSetting(name: string): string | undefined {
+  const plain = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '');
+  const wrong = plain(name);
+  if (wrong.length < 3) return undefined;
+  const known = Object.keys(DEFAULT_CONFIG);
+  const near = known
+    .map((k) => ({ k, d: distance(wrong, plain(k)) }))
+    .sort((a, b) => a.d - b.d)[0];
+  return near.d <= 2 ? near.k : known.find((k) => plain(k).includes(wrong));
+}
+
+const SETTING_PROBLEM = 'config.json: ';
+export const isSettingProblem = (text: string) => text.startsWith(SETTING_PROBLEM);
+
+/** Names in config.json that PRWatch does not know. Without this message, a typo looks like a setting that is on. */
+export function settingProblems(config: Config): string[] {
+  return Object.keys(config)
+    .filter((name) => !Object.hasOwn(DEFAULT_CONFIG, name) && !/^[$_/#]/.test(name)) // $schema, and notes from the user
+    .map((name) => {
+      const meant = closestSetting(name);
+      return `${SETTING_PROBLEM}${JSON.stringify(name)} is not a setting.${meant ? ` Did you mean "${meant}"?` : ''}`;
+    });
+}
+
 export async function loadConfig(): Promise<Config> {
   try {
     const raw = JSON.parse(await fs.readFile(configPath(), 'utf8'));

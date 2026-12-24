@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { loadConfig, saveConfig, DEFAULT_CONFIG } from './config.js';
+import { loadConfig, saveConfig, settingProblems, DEFAULT_CONFIG } from './config.js';
 
 let tmp: string;
 
@@ -132,4 +132,34 @@ it('keeps security opt-in and rejects unknown modes', async () => {
   expect((await loadConfig()).security).toBe('off');
   await fs.writeFile(path.join(tmp, 'config.json'), JSON.stringify({ security: true }));
   await expect(loadConfig()).rejects.toThrow(/security/);
+});
+
+describe('settingProblems', () => {
+  const problems = async (settings: object) => {
+    await fs.writeFile(path.join(tmp, 'config.json'), JSON.stringify(settings));
+    return settingProblems(await loadConfig());
+  };
+
+  it('is empty for every known setting', async () => {
+    expect(await problems(DEFAULT_CONFIG)).toEqual([]);
+    expect(await problems({ $schema: 'x', _note: 'my own note', '//': 'comment' })).toEqual([]);
+  });
+
+  it.each([
+    ['agnet', 'agent'],
+    ['securty', 'security'],
+    ['Agent', 'agent'],
+    ['line_comments', 'lineComments'],
+    ['pollInterval', 'pollIntervalMinutes'],
+    ['timeout', 'agentTimeoutMinutes'],
+    ['repo', 'repos'],
+  ])('names the setting that the user meant: %s', async (wrong, right) => {
+    expect(await problems({ [wrong]: 1 })).toEqual([
+      `config.json: "${wrong}" is not a setting. Did you mean "${right}"?`,
+    ]);
+  });
+
+  it('makes no guess for a very different name', async () => {
+    expect(await problems({ theme: 'dark' })).toEqual(['config.json: "theme" is not a setting.']);
+  });
 });

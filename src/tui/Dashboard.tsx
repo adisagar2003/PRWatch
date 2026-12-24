@@ -8,7 +8,7 @@ import { checkedRecently, watcherRuns } from '../daemon/one-watcher.js';
 import { pollProblem, repoProblem } from '../daemon/repo-problem.js';
 import { ghProblem } from '../forge/github.js';
 import { getAgent, type AgentAuth } from '../agents/index.js';
-import type { Config } from '../config.js';
+import { settingProblems, type Config } from '../config.js';
 
 const REFRESH_MS = 2000;
 /** How often to check again while gh or the agent needs a fix. */
@@ -129,7 +129,7 @@ export function problem(config: Config, data: DaemonData): string | undefined {
   const a = data.agentAuth;
   if (a === 'missing') return `${config.agent} is not installed → press a to choose another`;
   if (a === 'not-authed') return `${config.agent} is not logged in → ${getAgent(config.agent).loginHint ?? `log in to ${config.agent}`}`;
-  return (data.up && pollProblem(data.entries)) || repoProblem(data.entries, config.repos);
+  return (data.up && pollProblem(data.entries)) || repoProblem(data.entries, config.repos) || settingProblems(config)[0];
 }
 
 // ── status ───────────────────────────────────────────────────────────────────

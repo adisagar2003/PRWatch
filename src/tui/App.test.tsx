@@ -428,3 +428,10 @@ describe('a new user', () => {
     expect(plain(lastFrame())).toContain('press r to add a repo');
   });
 });
+
+it('shows a wrong setting name', async () => {
+  await seed();
+  const { lastFrame, unmount } = app({ agnet: 'codex' });
+  await shows(lastFrame, '⚠ config.json: "agnet" is not a setting. Did you mean "agent"?');
+  unmount();
+});
