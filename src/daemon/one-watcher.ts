@@ -4,6 +4,12 @@ import net from 'node:net';
 import path from 'node:path';
 import { prwatchHome } from '../paths.js';
 
+const socketPath = () => path.join(prwatchHome(), 'daemon.sock');
+
+/** False also when this system cannot make the socket. */
+export const watcherRuns = async (): Promise<boolean> =>
+  Buffer.byteLength(socketPath()) <= MAX_PATH && answers(socketPath());
+
 /** macOS allows 103 bytes. Node can cut a longer path with no error. The rest is for the name of a moved file. */
 const MAX_PATH = 103 - 7;
 
@@ -15,7 +21,7 @@ const MAX_PATH = 103 - 7;
  */
 export async function claimWatcher(): Promise<net.Server | 'taken' | 'unknown'> {
   const home = prwatchHome();
-  const file = path.join(home, 'daemon.sock');
+  const file = socketPath();
   if (Buffer.byteLength(file) > MAX_PATH) return 'unknown';
   await fs.mkdir(home, { recursive: true });
   for (let attempt = 0; attempt < 5; attempt++) {
