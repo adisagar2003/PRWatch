@@ -211,7 +211,11 @@ function sidebar() {
       label('Settings') + ' aria-haspopup="dialog"',
     ) +
     '<div class="beacon"></div>' +
-    '<div class="local dim"><span class="dot green"></span> Local dashboard</div></nav>'
+    '<div class="local dim"><span class="dot ' +
+    (data.noReviews ? 'rose' : 'green') +
+    '"></span> ' +
+    (data.noReviews ? 'Reviews off' : 'Reviews on') +
+    '</div></nav>'
   );
 }
 function summary(name, value, note, values = []) {
@@ -907,9 +911,11 @@ function unavailable() {
 function draw() {
   resize?.disconnect();
   pinned = -1;
-  const warnings = [error, ...(data?.warnings || [])]
+  // One thing to fix at a time: first gh and the repos, then the watcher.
+  const stopped = data?.repos.length && !data.problem ? data.noReviews : '';
+  const warnings = [error, stopped, ...(data?.warnings || [])]
     .filter(Boolean)
-    .map((msg) => '<div class="notice" role="alert">' + esc(msg) + '</div>')
+    .map((msg) => '<div class="notice" role="alert">' + esc(msg).replace(/: (prw daemon)$/, ': <code>$1</code>') + '</div>')
     .join('');
   if (!data) {
     el.innerHTML =

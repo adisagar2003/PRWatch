@@ -10,6 +10,10 @@ const socketPath = () => path.join(prwatchHome(), 'daemon.sock');
 export const watcherRuns = async (): Promise<boolean> =>
   Buffer.byteLength(socketPath()) <= MAX_PATH && answers(socketPath());
 
+/** A recent check also counts, because a watcher from an old version has no socket. */
+export const checkedRecently = (lastTickAt: string | null | undefined, pollIntervalMinutes: number, now: Date): boolean =>
+  !!lastTickAt && now.getTime() - Date.parse(lastTickAt) < pollIntervalMinutes * 60_000 + 30_000;
+
 /** macOS allows 103 bytes. Node can cut a longer path with no error. The rest is for the name of a moved file. */
 const MAX_PATH = 103 - 7;
 
