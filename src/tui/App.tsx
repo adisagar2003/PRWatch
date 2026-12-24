@@ -128,7 +128,7 @@ export function App({
           <RepoPicker
             existing={config.repos}
             onDone={(repo) => {
-              if (repo && !config.repos.includes(repo)) update({ repos: [...config.repos, repo] });
+              if (repo && !config.repos.some((r) => r.toLowerCase() === repo.toLowerCase())) update({ repos: [...config.repos, repo] });
               setScreen('repos');
             }}
           />
