@@ -1,0 +1,20 @@
+BEFORE (main, new tests)
+ × src/run-command.test.ts > keeps a character whole when a program prints it in two parts 131ms
+   → expected '\ufffd\ufffd\ufffd é' to be '✅ é' // Object.is equality
+ × src/daemon/full-review.test.ts > posts a long review in another language with no broken characters 660ms
+   → expected [ '\ufffd', '\ufffd', '\ufffd' ] to be null
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 22 skipped (24)
+English   432 KB same
+Turkish   570 KB BROKEN: 1 places
+Japanese  765 KB BROKEN: 11 places
+emoji     139 KB BROKEN: 1 places
+
+AFTER (this PR)
+ ✓ src/run-command.test.ts > keeps a character whole when a program prints it in two parts 255ms
+ ✓ src/daemon/full-review.test.ts > posts a long review in another language with no broken characters 686ms
+      Tests  2 passed | 22 skipped (24)
+English   432 KB same
+Turkish   570 KB same
+Japanese  765 KB same
+emoji     139 KB same
