@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { isSettingProblem } from '../config.js';
 import { isOldWatcher } from '../daemon/one-watcher.js';
 import { readProof, snapshot, type Snapshot } from './github.js';
-import { settings } from './settings.js';
+import { flags, settings } from './settings.js';
 import { openUrl } from '../tui/open.js';
 
 const assets = new Map([
@@ -16,6 +16,8 @@ const assets = new Map([
   ['lighthouse.js', 'text/javascript'],
   ['settings.js', 'text/javascript'],
   ['stats.js', 'text/javascript'],
+  ['next.js', 'text/javascript'],
+  ['flags.js', 'text/javascript'],
 ]);
 
 export function route(
@@ -34,7 +36,7 @@ export function route(
   )
     return null;
   const key = path.slice(prefix.length) || 'index.html';
-  if (key === 'settings' && (method === 'POST' || method === 'GET')) return key;
+  if ((key === 'settings' || key === 'flags') && (method === 'POST' || method === 'GET')) return key;
   if (method !== 'GET') return null;
   return assets.has(key) || key === 'api' || /^proof\/[a-f0-9]{40}\/\d+$/.test(key) ? key : null;
 }
@@ -96,6 +98,10 @@ export async function serve(load = snapshot, proof = readProof) {
     try {
       if (key === 'settings') {
         await settings(req, res, invalidate);
+        return;
+      }
+      if (key === 'flags') {
+        await flags(req, res, invalidate);
         return;
       }
       if (key === 'api') {

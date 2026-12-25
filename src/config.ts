@@ -1,4 +1,5 @@
 import { SECURITY_MODES, type SecurityMode } from './security/types.js';
+import { parseFlags, type Flags } from './flags.js';
 import fs from 'node:fs/promises';
 import { configPath, prwatchHome } from './paths.js';
 import { randomUUID } from 'node:crypto';
@@ -25,6 +26,8 @@ export interface Config {
   /** Answer "@prwatch …" questions from repo collaborators in PR comments. */
   chat: boolean;
   security: SecurityMode;
+  /** New features the user chose to try. See flags.ts. */
+  flags: Flags;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -39,6 +42,7 @@ export const DEFAULT_CONFIG: Config = {
   lineComments: false,
   chat: false,
   security: 'off',
+  flags: {},
 };
 
 function validateConfig(c: unknown): Config {
@@ -104,6 +108,7 @@ function validateConfig(c: unknown): Config {
     throw new Error('autoResolveConflicts must be a boolean');
   }
 
+  merged.flags = parseFlags(merged.flags);
   return merged;
 }
 

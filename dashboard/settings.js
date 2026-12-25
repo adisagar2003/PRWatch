@@ -1,3 +1,4 @@
+import { showFlags } from './flags.js';
 export const modeNames = { off: 'Off', builtin: 'Built-in', full: 'Full' };
 const dialog = document.querySelector('#settings');
 const form = dialog.querySelector('form');
@@ -71,11 +72,12 @@ async function readSettings() {
   }
 }
 
-export function openSettings(changed) {
+export function openSettings(changed, flagChanged) {
   onSave = changed;
   toast.hidden = true;
   dialog.showModal();
   readSettings();
+  showFlags(flagChanged);
 }
 
 form.addEventListener('change', selectionChanged);

@@ -173,6 +173,7 @@ export async function snapshot() {
         return { repo, pr, title, at, outcome, durationMs, reason: jobReason(entries, job) };
       }),
     mode: config.security,
+    flags: config.flags,
     at: new Date().toISOString(),
     lastTick: local.lastTickAt,
   };
