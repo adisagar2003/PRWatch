@@ -76,9 +76,18 @@ export function runCommand(
 
 // Do not forward GitHub, cloud or other unrelated environment credentials to security tools.
 // The CLI still has its normal OS user permissions. This is not an OS sandbox.
+const ALLOWED = [
+  'PATH', 'HOME', 'USER', 'TMPDIR', 'LANG', 'LC_ALL', 'TERM', 'XDG_CONFIG_HOME',
+  // Without these, an agent behind a company proxy cannot reach its service.
+  ...['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY'].flatMap((name) => [name, name.toLowerCase()]),
+  'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE', 'SSL_CERT_DIR',
+  // The folder with the sign-in, when it is not the default one.
+  'CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'XDG_DATA_HOME',
+];
+
 function restrictedEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
-  for (const key of ['PATH', 'HOME', 'USER', 'TMPDIR', 'LANG', 'LC_ALL', 'TERM', 'XDG_CONFIG_HOME']) {
+  for (const key of ALLOWED) {
     if (process.env[key] !== undefined) env[key] = process.env[key];
   }
   return env;

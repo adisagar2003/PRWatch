@@ -52,12 +52,19 @@ const SIGN_IN: Partial<Record<AgentName, string>> = {
   codex: 'Run `codex login`',
 };
 
+/** Keys that a CLI can use, but that PRWatch does not give to it. */
+const KEYS: Partial<Record<AgentName, string[]>> = {
+  claude: ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN'],
+  codex: ['CODEX_API_KEY', 'OPENAI_API_KEY'],
+};
+
 /** The agent cannot work now. It is not the PR's fault, so the watcher waits and does not count a failure. */
 export class AgentUnavailableError extends Error {}
 
 export class SignedOutError extends AgentUnavailableError {
   constructor(name: AgentName) {
-    super(`${name} is signed out. ${SIGN_IN[name] ?? 'Sign in to it'}`);
+    const key = KEYS[name]?.find((k) => process.env[k]);
+    super(`${name} is signed out. ${SIGN_IN[name] ?? 'Sign in to it'}${key ? `. PRWatch does not use ${key}` : ''}`);
   }
 }
 

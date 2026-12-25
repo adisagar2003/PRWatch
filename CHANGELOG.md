@@ -4,8 +4,11 @@ PRWatch is safer, loses fewer reviews, and says what to do when something is wro
 
 **After the update, restart the watcher.** For the service, run `prw service install`. Or stop `prw daemon` and start it again. Your settings and review history stay the same.
 
+**If your agent uses an API key, sign in first.** PRWatch does not give keys such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` to Claude or Codex. Run `claude` and type `/login`, or run `codex login`.
+
 **Safer**
 
+- **Read-only agents.** In reviews and chat, Claude can only read files, and Codex runs in its read-only mode. Claude ignores settings and hooks from a PR. OpenCode has no read-only mode.
 - **Secrets.** PRWatch hides many more types of tokens, keys and passwords before it posts a comment.
 - **PR authors.** A PR can no longer stop its own review with a very long description, or look already reviewed. With security on, it cannot hide instructions for the agent behind an unusual file name.
 - **PR text.** Text from a PR stays marked as untrusted in the prompt. It cannot send control codes to your terminal.
