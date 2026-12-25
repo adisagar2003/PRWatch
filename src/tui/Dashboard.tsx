@@ -4,11 +4,11 @@ import { BBox, Segs, Spinner, cell, dot, fitSegs, theme, type Seg } from './btop
 import { DAY_MS, ago, duration, inWindow, recentReviews, tally } from './data.js';
 import { loadState, type ReviewRecord, type State } from '../state.js';
 import { tailLog, parseLog, type LogEntry } from '../daemon/log.js';
-import { watcherRuns } from '../daemon/one-watcher.js';
+import { checkedRecently, oldWatcher, watcherRuns } from '../daemon/one-watcher.js';
 import { pollProblem, repoProblem } from '../daemon/repo-problem.js';
 import { ghProblem } from '../forge/github.js';
 import { getAgent, type AgentAuth } from '../agents/index.js';
-import type { Config } from '../config.js';
+import { settingProblems, type Config } from '../config.js';
 
 const REFRESH_MS = 2000;
 /** How often to check again while gh or the agent needs a fix. */
@@ -20,17 +20,20 @@ export interface DaemonData {
   error: string | null;
   /** The watcher runs now. It may not have completed a check yet. */
   up: boolean;
+  /** What to do when the watcher runs an old version. */
+  old?: string;
   /** What to fix in gh; undefined = ready, null = still checking. */
   gh: string | undefined | null;
   agentAuth: AgentAuth | null;
 }
 
 /** Live state + log, polled every 2s; auth probes run until they pass. */
-export function useDaemonData(agent: Config['agent']): DaemonData {
+export function useDaemonData({ agent, pollIntervalMinutes: minutes }: Config): DaemonData {
   const [state, setState] = useState<State | null>(null);
   const [entries, setEntries] = useState<LogEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [up, setUp] = useState(false);
+  const [old, setOld] = useState<string>();
   const [gh, setGh] = useState<string | undefined | null>(null);
   const [agentAuth, setAgentAuth] = useState<AgentAuth | null>(null);
 
@@ -58,6 +61,7 @@ export function useDaemonData(agent: Config['agent']): DaemonData {
         .then((s) => {
           if (!alive) return;
           setState(s);
+          void oldWatcher(s.lastTickAt, minutes).then((text) => alive && setOld(text));
           setError(null);
         })
         .catch((e) => alive && setError((e as Error).message));
@@ -72,9 +76,9 @@ export function useDaemonData(agent: Config['agent']): DaemonData {
       alive = false;
       clearInterval(id);
     };
-  }, []);
+  }, [minutes]);
 
-  return { state, entries, error, up, gh, agentAuth };
+  return { state, entries, error, up, old, gh, agentAuth };
 }
 
 /** Check now, and again until it is ready, so a fix in another terminal shows here. */
@@ -96,10 +100,8 @@ function untilReady(check: () => Promise<{ ready: boolean; show: () => void }>):
 
 export const reviewsOf = (data: DaemonData): ReviewRecord[] => recentReviews(data.state?.history ?? []);
 
-/** A recent check also counts, because a watcher from an old version has no socket. */
 export function isRunning({ up, state }: DaemonData, config: Config, now: Date): boolean {
-  const t = state?.lastTickAt;
-  return up || !!t && now.getTime() - Date.parse(t) < config.pollIntervalMinutes * 60_000 + 30_000;
+  return up || checkedRecently(state?.lastTickAt, config.pollIntervalMinutes, now);
 }
 
 export function Dashboard({
@@ -131,7 +133,7 @@ export function problem(config: Config, data: DaemonData): string | undefined {
   const a = data.agentAuth;
   if (a === 'missing') return `${config.agent} is not installed → press a to choose another`;
   if (a === 'not-authed') return `${config.agent} is not logged in → ${getAgent(config.agent).loginHint ?? `log in to ${config.agent}`}`;
-  return (data.up && pollProblem(data.entries)) || repoProblem(data.entries, config.repos);
+  return (data.up && pollProblem(data.entries)) || repoProblem(data.entries, config.repos) || data.old || settingProblems(config)[0];
 }
 
 // ── status ───────────────────────────────────────────────────────────────────

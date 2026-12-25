@@ -1,6 +1,6 @@
 import type { SecurityEvidence } from '../security/types.js';
 import { ensureDirs, cacheDir } from '../paths.js';
-import { loadConfig, type Config } from '../config.js';
+import { loadConfig, settingProblems, type Config } from '../config.js';
 import {
   loadState, saveState as persistState, ensureRepoState,
   recordReviewed, recordFailure, recordConflictFailure, pruneConflictAttempts,
@@ -10,7 +10,7 @@ import { ensureHomeRubric } from '../rubric.js';
 import { GitHubForge, ghProblem } from '../forge/github.js';
 import { getAgent, type AgentAdapter } from '../agents/index.js';
 import type { ForgeAdapter, PR } from '../forge/types.js';
-import { prsNeedingReview, prsNeedingConflictCheck } from './filter.js';
+import { olderPRs, prsNeedingReview, prsNeedingConflictCheck } from './filter.js';
 import { runReviewJob } from './job.js';
 import { runConflictJob } from './conflict.js';
 import { selectChatRequests, runChatJob } from './chat.js';
@@ -33,6 +33,8 @@ export interface TickDeps {
   notify: (title: string, message: string) => void;
   /** Kept between polls. */
   repoProblems?: RepoProblems;
+  /** When this watcher last polled. A repo that is new now was added after that. */
+  previousPollAt?: Date;
 }
 
 export async function tick(deps: TickDeps): Promise<void> {
@@ -57,7 +59,9 @@ async function runTick(deps: TickDeps): Promise<void> {
   const tickStart = now();
 
   for (const repo of config.repos) {
-    const rs = ensureRepoState(state, repo, now());
+    const firstCheck = state.repos[repo] === undefined;
+    // From the previous poll, or a PR that the user opens before this poll never gets a review.
+    const rs = ensureRepoState(state, repo, deps.previousPollAt ?? now());
     let prs;
     try {
       prs = await forge.listOpenPRs(repo);
@@ -66,6 +70,10 @@ async function runTick(deps: TickDeps): Promise<void> {
       continue;
     }
     reportSuccess(problems, repo, log);
+    if (firstCheck) {
+      const older = olderPRs(prs, rs).length;
+      if (older > 0) log(`${repo}: ${noReview(older)} Open a new PR to get one.`);
+    }
     backfillReviewedHeads(rs, prs);
     for (const pr of prsNeedingReview(prs, rs, config.reReviewOnPush)) {
       const sinceSha = rs.reviewed.includes(pr.number)
@@ -83,6 +91,11 @@ async function runTick(deps: TickDeps): Promise<void> {
           lineComments: config.lineComments, security: config.security,
           onSecurity: (result) => { security = result; } }, repo, pr, sinceSha,
       );
+      if (result === 'offline') {
+        state.active = null;
+        await saveState(state);
+        continue;
+      }
       const outcome = result === 'skipped-existing' || result === 'skipped-closed' ? 'skipped' : result;
       finishJob(deps, repo, pr, 'review', rereview, started, outcome, security);
       if (result === 'failed') {
@@ -131,6 +144,10 @@ async function runTick(deps: TickDeps): Promise<void> {
   state.lastTickAt = now().toISOString();
   await saveState(state);
 }
+
+const noReview = (n: number) => (n === 1
+  ? '1 PR was open before, so it gets no review.'
+  : `${n} PRs were open before, so they get no review.`);
 
 /** Mark a job live for the TUI. Returns its start time. */
 async function startJob(deps: TickDeps, repo: string, pr: PR, kind: 'review' | 'conflict', rereview: boolean): Promise<Date> {
@@ -193,18 +210,27 @@ interface PollResult {
   /** Why this poll could not run. */
   problem?: string;
   repoProblems?: RepoProblems;
+  /** Wrong names in config.json that the log already has. */
+  settingProblems?: string[];
 }
 
 /** One poll. Never throws: a typo in config.json must not stop the watcher. */
 export async function poll(
-  log: (msg: string) => void, last: PollResult = { waitMs: 60_000 },
+  log: (msg: string) => void, last: PollResult = { waitMs: 60_000 }, previousPollAt?: Date,
 ): Promise<PollResult> {
   let { waitMs } = last;
   const repoProblems: RepoProblems = last.repoProblems ?? new Map();
-  const keep = () => (repoProblems.size > 0 ? { repoProblems } : {});
+  let wrong = last.settingProblems ?? [];
+  const keep = () => ({
+    ...(repoProblems.size > 0 ? { repoProblems } : {}),
+    ...(wrong.length > 0 ? { settingProblems: wrong } : {}),
+  });
   try {
     const config = await loadConfig();
     waitMs = config.pollIntervalMinutes * 60_000;
+    const known = wrong;
+    wrong = settingProblems(config);
+    for (const text of wrong) if (!known.includes(text)) log(text);
     const agent = getAgent(config.agent);
     // Without this, every open PR fails three times and is never reviewed again.
     if (config.repos.length > 0 && !(await agent.isInstalled())) {
@@ -222,6 +248,7 @@ export async function poll(
       now: () => new Date(),
       notify,
       repoProblems,
+      previousPollAt,
     });
     if (last.problem) log(POLL_WORKS);
     return { waitMs, ...keep() };
@@ -258,6 +285,8 @@ async function waitForTurn(log: (msg: string) => void): Promise<void> {
 }
 
 export async function startDaemon(): Promise<never> {
+  // Clones, logs and reviews can be from private repos, so only this user can read the new files.
+  process.umask(0o077);
   await ensureDirs();
   await ensureHomeRubric();
   const file = createLogger();
@@ -284,9 +313,12 @@ export async function startDaemon(): Promise<never> {
   // A broken config is reported by the first poll.
   await loadConfig().then((c) => console.log(startMessage(c)), () => {});
   let last: PollResult | undefined;
+  let previousPollAt: Date | undefined;
   // eslint-disable-next-line no-constant-condition
   while (true) {
-    last = await poll(log, last);
+    const at = new Date();
+    last = await poll(log, last, previousPollAt);
+    previousPollAt = at;
     await sleep(last.waitMs);
   }
 }

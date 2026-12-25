@@ -43,6 +43,8 @@ export interface ForgeAdapter {
   clone(repo: string, pr: number, dir: string): Promise<string>;
   /** Whether any comment contains marker (default: any prwatch review). */
   hasMarkerComment(repo: string, pr: number, marker?: string): Promise<boolean>;
+  /** The text of each prwatch review on the PR, newest first. Other markers give other prwatch comments. */
+  earlierReviews(repo: string, pr: number, markers?: string[]): Promise<string[]>;
   /** Comments on any issue or PR in the repo created or edited since an ISO time, oldest first. */
   listCommentsSince(repo: string, since: string): Promise<PRComment[]>;
   postComment(repo: string, pr: number, body: string): Promise<void>;

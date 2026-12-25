@@ -41,6 +41,30 @@ describe('report', () => {
     expect(s).toMatch(/1 flagged/);
   });
 
+  describe('with thousands of long paths from the PR', () => {
+    const long = (kind: string) => Array.from({ length: 3000 }, (_, i) => `${i}/${kind.repeat(2000)}/end-${i}`);
+    const inputs = ['x', '<', '日', '😀', '\u0001'].map((c) => [JSON.stringify(c), long(c)] as const);
+    const report = (paths: string[]): ScanReport => ({
+      findings: paths.map((path) => ({ source: 'builtin', rule: 'r', severity: 'high', path, line: 1, message: `m ${path}` })),
+      ran: ['builtin'], missing: [], errors: [],
+    });
+
+    it.each(inputs)('the prompt can start the agent: %s', (_, paths) => {
+      const text = scanPromptBlock(report(paths), { restored: paths, removed: paths, unlinked: paths });
+      expect(Buffer.byteLength(text)).toBeLessThan(100_000); // Linux allows 131,072 for one argument.
+      expect(text).toContain('more');
+    });
+
+    it.each(inputs)('the comment has space for the review: %s', (_, paths) => {
+      const text = scanCommentSection(report(paths), { restored: paths, removed: paths, unlinked: paths });
+      expect(text.length).toBeLessThan(40_000); // GitHub allows 65,536 for the whole comment.
+      expect(Buffer.from(text).toString()).toBe(text); // No half characters.
+      expect(text).toContain('end-0'); // The end of a path has the file name.
+      expect(text).toContain('and 8980 more');
+      expect(text).toMatch(/<\/details>$/);
+    });
+  });
+
   it('says nothing flagged when clean', () => {
     expect(scanCommentSection(report([]), noGuard)).toContain('nothing flagged');
   });

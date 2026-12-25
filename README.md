@@ -46,6 +46,13 @@ npm install -g https://github.com/adisagar2003/PRWatch/releases/download/v1.2.0/
 
 PRWatch ships as a GitHub release. It is not on the npm registry, so install it from this URL. [All releases](https://github.com/adisagar2003/PRWatch/releases)
 
+## Update
+
+1. Run the install command again.
+2. Restart the watcher. It has the old code until then. For the service, run `prw service install`. Or stop `prw daemon` and start it again.
+
+If you forget step 2, `prw` and the dashboard tell you.
+
 ## Use
 
 ```sh
@@ -59,7 +66,7 @@ prw --help            # list the commands
 
 ### Local dashboard
 
-Use `prw` and press **r** to choose repositories, then run `prw dashboard`. This separate process reads GitHub through the signed-in `gh` CLI and reads local review history. It works without starting the daemon. The page refreshes roughly once a minute. Press Ctrl+C in the terminal to stop it.
+Use `prw` and press **r** to choose repositories, then run `prw dashboard`. This separate process reads GitHub through the signed-in `gh` CLI and reads local review history. It works without starting the daemon, and shows **Reviews off** and what to do when new PRs get no review. The page refreshes roughly once a minute. Press Ctrl+C in the terminal to stop it.
 
 The server listens on a random loopback port. Treat its unique URL as private. Pass `--no-open` to print it without launching a browser. No GitHub token goes to the page.
 
@@ -73,6 +80,8 @@ The server listens on a random loopback port. Treat its unique URL as private. P
   - **Medium** covers other changes, including normal server code, dependency updates and large diffs without sensitive paths. Seek independent review and human sign-off.
 
   These are path and size estimates. They cannot establish test quality, CSS isolation or runtime impact. SecurityWatch evaluates the diff separately. Review recommendations do not enforce GitHub permissions or approvals.
+- **Review jobs** lists each review, and why it failed or was skipped. The reason comes from the watcher log, so an old job can have none.
+- **PRWatch review** on a PR page shows what PRWatch did: done, failed, not yet, or none because the PR was opened before the watch. **GitHub approval** is the approval of a person on GitHub.
 - **Light and dark** follow your system. Use the sun or moon button to override it. PRWatch remembers the choice in a cookie on `127.0.0.1`.
 - **Ready** requires low risk, passing head CI, a clean merge into the default branch and clear full security evidence matching both revisions. Drafts and outstanding review requirements stay out. It is a manual review cue. The dashboard cannot merge or approve PRs.
 - **Recently merged** looks for PNG, JPEG, GIF, WebP or MP4 files in `docs/proof/` among the first 100 changed paths. It fetches matching media at the merge commit through `gh`, up to 16 MiB. The GitHub link is available even without media.
@@ -95,7 +104,7 @@ The dashboard shows health and what the daemon is doing up top, and your recent 
 
 <img width="1502" alt="prwatch TUI" src="https://github.com/user-attachments/assets/4c1b8abc-f259-4fc9-955a-3e49e5c229df" />
 
-Only PRs opened **after** you start watching a repo are reviewed — no backlog spam. Each PR is reviewed when it opens, then **re-reviewed after each push**, covering only the new commits (turn off with `"reReviewOnPush": false`). With security off, a push that only brings in the base branch ("Update branch", or a rebase) is not reviewed again. Every comment carries hidden `<!-- prwatch -->` and `<!-- prwatch head=SHA -->` markers, so running twice can't post a second review of the same commit. With security off, prwatch skips its own conflict-resolution commits. With security enabled and re-review on push active, it checks them on the next poll.
+Only PRs opened **after** you start watching a repo are reviewed — no backlog spam. Each PR is reviewed when it opens, then **re-reviewed after each push**, covering only the new commits (turn off with `"reReviewOnPush": false`). The agent also gets its earlier reviews, to say what is fixed and what is still open. With security off, a push that only brings in the base branch ("Update branch", or a rebase) is not reviewed again. Every comment carries hidden `<!-- prwatch -->` and `<!-- prwatch head=SHA -->` markers, so running twice can't post a second review of the same commit. With security off, prwatch skips its own conflict-resolution commits. With security enabled and re-review on push active, it checks them on the next poll.
 
 ## Security review
 
@@ -131,6 +140,8 @@ The full security pass uses Claude with the Read tool or Codex in read-only mode
 }
 ```
 
+If you write a name wrong, such as `securty`, PRWatch ignores that setting and tells you the correct name.
+
 | Key | Default | Notes |
 |---|---|---|
 | `repos` | `[]` | Array of `owner/name` strings. |
@@ -141,7 +152,7 @@ The full security pass uses Claude with the Read tool or Codex in read-only mode
 | `reReviewOnPush` | `true` | After the first review, review again whenever the author pushes, scoped to the commits since the last review. Pushes between polls are batched into one re-review. |
 | `notifications` | `true` | Desktop notification when a review is posted, or when one is abandoned after its retries (macOS `osascript`, Linux `notify-send`; no-op elsewhere). Set to `false` on headless machines. |
 | `security` | `off` | Choose `builtin` or `full` for an independent [security review](#security-review) in the same comment. |
-| `lineComments` | `false` | Also post issues as comments on the changed lines, with one-click **suggested fixes**. The summary comment is unchanged. Comments on lines outside the diff are dropped. |
+| `lineComments` | `false` | Also post issues as comments on the changed lines, with one-click **suggested fixes**. The summary comment is unchanged. PRWatch compares the agent's copy of the code with the diff, and corrects a wrong line number or removes the fix. Comments on lines outside the diff are dropped. |
 | `profile` | `"chill"` | How much the review reports: `quiet` (Critical/Major only), `chill` (the rubric as written), `assertive` (minor issues too). Applies on top of any rubric, including repo overrides. |
 | `chat` | `false` | Answer `@prwatch …` questions in PR comments. See [Chat](#chat). |
 
@@ -191,7 +202,7 @@ Both are added to every review prompt (repo first, each capped at 4,000 characte
 
 Off by default. Turn it on with `"chat": true`.
 
-Tag `@prwatch` in a comment on any open PR in a watched repo and prwatch replies with your agent's answer at the next poll:
+Tag `@prwatch` in a comment on any open PR in a watched repo and prwatch replies with your agent's answer at the next poll. The agent gets its review and its earlier answers on this PR, so you can ask about them:
 
 > @prwatch why does `retry()` not need a timeout here?
 
@@ -210,7 +221,7 @@ Watching a public repo means running your agent against untrusted input: the PR 
 
 prwatch fences the PR title/description inside `<untrusted-pr-content>` tags in the prompt sent to your agent, but this cannot prevent an agent from reading attacker-added files in the checkout itself — that mitigation must come from your agent's own permission model.
 
-Before PRWatch posts a comment, it removes secrets in common formats, such as private keys and GitHub, AWS or OpenAI tokens. It cannot find encoded or unusual secrets.
+Before PRWatch posts a comment, it removes secrets in common formats, such as private keys and GitHub, AWS, Google or OpenAI tokens. It also removes a random-looking value (16 characters or more) next to a name such as `password` or `token`. It cannot find encoded secrets, short passwords or passwords made of words.
 
 In a very big PR, PRWatch reads the first 20,000 characters of the description, and cuts the end of a comment that is too long for GitHub.
 

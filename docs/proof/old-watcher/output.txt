@@ -1,0 +1,37 @@
+The real watcher from release v1.2.0 runs. Then the user installs the new version, and starts prw.
+
+=== BEFORE (main): prw says nothing ===
+ ◉ prwatch                                                                            1 repo · claude · chill
+╭─ status ─────────────────────────────────────────────────────────────────────────────────────────── 23:39 ─╮
+│ ● daemon up   ● gh   ◌ claude   security off   conflict auto-fix off                                       │
+│ waiting for new PRs on 1 repo · checks every 3m                                                            │
+│ last 24h  0 reviews · 0 re-reviews · 0 conflicts fixed                                                     │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ reviews ──────────────────────────────────────────────────────────────────────────────────────────────────╮
+
+=== AFTER (this PR) ===
+ ◉ prwatch                                                                            1 repo · claude · chill
+╭─ status ─────────────────────────────────────────────────────────────────────────────────────────── 23:39 ─╮
+│ ● daemon up   ● gh   ◌ claude   security off   conflict auto-fix off                                       │
+│ ⚠ The watcher is an old version. Stop it, then run: prw daemon                                             │
+│ waiting for new PRs on 1 repo · checks every 3m                                                            │
+│ last 24h  0 reviews · 0 re-reviews · 0 conflicts fixed                                                     │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+=== AFTER: the user stops the old watcher and starts the new one ===
+ ◉ prwatch                                                                            1 repo · claude · chill
+╭─ status ─────────────────────────────────────────────────────────────────────────────────────────── 23:39 ─╮
+│ ● daemon up   ● gh   ◌ claude   security off   conflict auto-fix off                                       │
+│ waiting for new PRs on 1 repo · checks every 3m                                                            │
+│ last 24h  0 reviews · 0 re-reviews · 0 conflicts fixed                                                     │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ reviews ──────────────────────────────────────────────────────────────────────────────────────────────────╮
+
+=== AFTER: no watcher runs. No false message ===
+ ◉ prwatch                                                                            1 repo · claude · chill
+╭─ status ─────────────────────────────────────────────────────────────────────────────────────────── 23:39 ─╮
+│ ● daemon up   ● gh   ◌ claude   security off   conflict auto-fix off                                       │
+│ waiting for new PRs on 1 repo · checks every 3m                                                            │
+│ last 24h  0 reviews · 0 re-reviews · 0 conflicts fixed                                                     │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ reviews ──────────────────────────────────────────────────────────────────────────────────────────────────╮

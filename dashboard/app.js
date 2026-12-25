@@ -99,6 +99,8 @@ const pct = (a, b, volume) => {
   );
 };
 const shortRepo = (r) => r.split('/').at(-1);
+const prUrl = (repo, number) =>
+  'https://github.com/' + repo.split('/').map(encodeURIComponent).join('/') + '/pull/' + encodeURIComponent(number);
 const legend = (counts, numbers = false) =>
   counts
     .map(
@@ -211,7 +213,11 @@ function sidebar() {
       label('Settings') + ' aria-haspopup="dialog"',
     ) +
     '<div class="beacon"></div>' +
-    '<div class="local dim"><span class="dot green"></span> Local dashboard</div></nav>'
+    '<div class="local dim"><span class="dot ' +
+    (data.noReviews ? 'rose' : 'green') +
+    '"></span> ' +
+    (data.noReviews ? 'Reviews off' : 'Reviews on') +
+    '</div></nav>'
   );
 }
 function summary(name, value, note, values = []) {
@@ -248,19 +254,25 @@ function jobList() {
     (jobs
       .map(
         (p) =>
-          '<div class="job row"><span class="mono">' +
-          date(p.at) +
-          '</span>' +
-          esc(p.repo) +
+          '<a class="job row" rel="noreferrer" target="_blank" href="' +
+          prUrl(p.repo, p.pr) +
+          '"><span class="what"><b>' +
+          esc(p.title) +
+          '</b><span class="dim small">' +
+          esc(shortRepo(p.repo)) +
           ' #' +
           esc(p.pr) +
-          '<span class="push dim">' +
+          ' · ' +
+          age(p.at) +
+          ' ago · took ' +
           Math.round(p.durationMs / 1000) +
-          's</span><span class="' +
-          (p.outcome === 'failed' ? 'rose' : 'dim') +
+          's</span>' +
+          (p.reason ? '<span class="small">' + esc(p.reason) + '</span>' : '') +
+          '</span><span class="push ' +
+          (p.outcome === 'failed' ? 'rose' : p.outcome === 'posted' ? 'green' : 'dim') +
           '">' +
-          esc(p.outcome) +
-          '</span></div>',
+          esc(p.outcome[0].toUpperCase() + p.outcome.slice(1)) +
+          '</span></a>',
       )
       .join('') || '<div class="empty">No review jobs recorded in this period</div>') +
     '</section>'
@@ -818,6 +830,7 @@ function board() {
   );
 }
 
+const approvals = { APPROVED: 'Approved', CHANGES_REQUESTED: 'Changes requested', REVIEW_REQUIRED: 'Required' };
 function evidence(p) {
   const check = (name, html) => '<div class="check"><span class="dim">' + name + '</span>' + html + '</div>';
   const ev = p.evidence;
@@ -843,10 +856,11 @@ function evidence(p) {
     ' → ' +
     esc(p.base) +
     '</p><div class="inspect">' +
+    check('PRWatch review', esc(p.prwatch)) +
+    check('GitHub approval', approvals[p.approval] || 'None') +
     check('Merge risk', risk(p)) +
     check('Checks', ci(p)) +
     check('SecurityWatch', security(p)) +
-    check('Review', esc(p.review)) +
     coverage +
     '</div>' +
     (p.riskReason ? '<p class="context reason">' + esc(p.riskReason) + ' · ' +
@@ -864,11 +878,7 @@ function evidence(p) {
 }
 function details() {
   const p = s.selected;
-  const link =
-    'https://github.com/' +
-    p.repo.split('/').map(encodeURIComponent).join('/') +
-    '/pull/' +
-    encodeURIComponent(p.number);
+  const link = prUrl(p.repo, p.number);
   return (
     '<div class="single"><div class="crumb">' +
     btn('back', ic('back') + 'Back to overview', 'quiet') +
@@ -907,9 +917,11 @@ function unavailable() {
 function draw() {
   resize?.disconnect();
   pinned = -1;
-  const warnings = [error, ...(data?.warnings || [])]
+  // One thing to fix at a time: first gh and the repos, then the watcher.
+  const stopped = data?.repos.length && !data.problem ? data.noReviews : '';
+  const warnings = [error, stopped, ...(data?.warnings || [])]
     .filter(Boolean)
-    .map((msg) => '<div class="notice" role="alert">' + esc(msg) + '</div>')
+    .map((msg) => '<div class="notice" role="alert">' + esc(msg).replace(/: (prw (?:daemon|service install))$/, ': <code>$1</code>') + '</div>')
     .join('');
   if (!data) {
     el.innerHTML =

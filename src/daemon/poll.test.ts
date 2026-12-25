@@ -67,3 +67,18 @@ it('waits for a missing agent, and does not use up the attempts of a PR', async 
     process.env.PATH = PATH;
   }
 });
+
+it('reports a wrong setting name once, and keeps checking', async () => {
+  const log = vi.fn();
+  await config('{"repos": [], "agnet": "codex"}');
+  let last = await poll(log);
+  last = await poll(log, last);
+  expect(last.problem).toBeUndefined();
+  expect(log.mock.calls).toEqual([['config.json: "agnet" is not a setting. Did you mean "agent"?']]);
+
+  await config('{"repos": [], "agent": "codex"}');
+  last = await poll(log, last);
+  await config('{"repos": [], "agnet": "codex"}');
+  await poll(log, last);
+  expect(log).toHaveBeenCalledTimes(2);
+});

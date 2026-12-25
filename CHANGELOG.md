@@ -1,3 +1,40 @@
+# Next release
+
+PRWatch is safer, loses fewer reviews, and says what to do when something is wrong.
+
+**After the update, restart the watcher.** For the service, run `prw service install`. Or stop `prw daemon` and start it again. Your settings and review history stay the same.
+
+**Safer**
+
+- **Secrets.** PRWatch hides many more types of tokens, keys and passwords before it posts a comment.
+- **PR authors.** A PR can no longer stop its own review with a very long description, or look already reviewed. With security on, it cannot hide instructions for the agent behind an unusual file name.
+- **PR text.** Text from a PR stays marked as untrusted in the prompt. It cannot send control codes to your terminal.
+- **Mentions.** A posted comment does not notify people or teams.
+- **Private files.** Other users of your computer cannot read the code, logs and reviews that PRWatch saves.
+
+**Better reviews**
+
+- Each re-review gets the earlier reviews, so the agent can say what is fixed and what is still open.
+- The agent sees the correct changes when a PR is old, or does not target the default branch.
+- When you ask `@prwatch` a question, the agent also gets its review and its earlier answers. You can ask "why?".
+- "Update branch" or a rebase does not start a new review when security is off.
+- A very big PR gets a review.
+- A one-click fix goes on the correct line. If the place is not clear, the comment has no fix.
+
+**Fewer lost reviews**
+
+- PRWatch waits when the network is down, or when the agent is missing, signed out or at its usage limit. Then it continues.
+- Only one watcher runs at a time, so a PR does not get two reviews.
+- A broken settings file or a stop during a review no longer breaks the next run.
+
+**Easier to use**
+
+- `prw`, `prw daemon` and the dashboard say what is wrong and what to do.
+- `prw --help` shows all commands. `prw service uninstall` stops the background service.
+- You can add any repo by its name or its GitHub link, also a team repo.
+- **Review jobs** in the dashboard shows why a job failed or was skipped.
+- After an update, PRWatch tells you if the watcher is still the old version.
+
 # PRWatch 1.2.0
 
 The dashboard has a new look, a dark mode and merge risk ratings that mean something.

@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { isSettingProblem } from '../config.js';
+import { isOldWatcher } from '../daemon/one-watcher.js';
 import { readProof, snapshot, type Snapshot } from './github.js';
 import { settings } from './settings.js';
 import { openUrl } from '../tui/open.js';
@@ -51,7 +53,7 @@ export async function serve(load = snapshot, proof = readProof) {
       if (pending === request) {
         latest = data;
         // Do not keep a failure, so Retry works as soon as the user fixes it.
-        expires = data.failed ? 0 : Date.now() + 60_000;
+        expires = data.failed || data.noReviews || data.warnings.some((w) => isSettingProblem(w) || isOldWatcher(w)) ? 0 : Date.now() + 60_000;
       }
       return data;
     } finally {

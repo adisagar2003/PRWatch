@@ -29,7 +29,7 @@ export function App({
   const [showLog, setShowLog] = useState(false);
   const { cols, rows } = useTerminalSize();
   const now = useNow(1000);
-  const data = useDaemonData(config.agent);
+  const data = useDaemonData(config);
   const width = Math.max(40, cols);
   const list = reviewsOf(data);
   const fix = problem(config, data);

@@ -19,8 +19,8 @@ if (wantsHelp(args)) {
     process.exitCode = 1;
   }
 } else if (cmd === '--version' || cmd === '-v') {
-  const { readFile } = await import('node:fs/promises');
-  console.log(JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version);
+  const { installedVersion } = await import('./version.js');
+  console.log(installedVersion());
 } else if (cmd === 'daemon') {
   await startDaemon();
 } else if (cmd === 'service' && (sub === 'install' || sub === 'uninstall')) {

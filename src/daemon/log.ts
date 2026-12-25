@@ -1,6 +1,7 @@
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { cleanLine, cleanText } from '../clean-text.js';
 import { logsDir } from '../paths.js';
 
 const logFile = (): string => path.join(logsDir(), 'daemon.log');
@@ -8,7 +9,9 @@ const logFile = (): string => path.join(logsDir(), 'daemon.log');
 export function createLogger(): (msg: string) => void {
   return (msg) => {
     fsSync.mkdirSync(logsDir(), { recursive: true });
-    fsSync.appendFileSync(logFile(), `[${new Date().toISOString()}] ${msg}\n`);
+    // Only an entry starts at the first column. If not, a line of agent text could look like an entry.
+    const text = cleanText(msg).replace(/\n/g, '\n  ');
+    fsSync.appendFileSync(logFile(), `[${new Date().toISOString()}] ${text}\n`);
   };
 }
 
@@ -17,14 +20,14 @@ export interface LogEntry {
   text: string;
 }
 
-const STAMPED = /^\[([^\]]+)\] (.*)$/;
+const STAMPED = /^\[([^\]]+)\] (.*)$/s;
 
 /** Log lines that wrapped (agent/gh output) carry no timestamp — drop them. */
 export function parseLog(lines: string[]): LogEntry[] {
   return lines.flatMap((line) => {
     const m = STAMPED.exec(line);
     const at = m ? new Date(m[1]) : null;
-    return at && !Number.isNaN(at.getTime()) ? [{ at, text: m![2] }] : [];
+    return at && !Number.isNaN(at.getTime()) ? [{ at, text: cleanLine(m![2]) }] : [];
   });
 }
 

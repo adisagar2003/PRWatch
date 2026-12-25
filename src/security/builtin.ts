@@ -33,7 +33,20 @@ export const SECRET_RULES: LineRule[] = [
   { id: 'secret/anthropic-key', severity: 'high', re: /\bsk-ant-[A-Za-z0-9_-]{32,}\b/, message: 'Anthropic API key' },
   { id: 'secret/npm-token', severity: 'high', re: /\bnpm_[A-Za-z0-9]{36}\b/, message: 'npm access token' },
   { id: 'secret/jwt', severity: 'medium', re: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/, message: 'JSON Web Token' },
-  { id: 'secret/url-credentials', severity: 'high', re: /\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@'"]+:[^\s:/@'"]{3,}@[^\s'"]+/i, message: 'Credentials embedded in a URL' },
+  { id: 'secret/gitlab-token', severity: 'high', re: /\bglpat-[A-Za-z0-9_-]{20,}/, message: 'GitLab token' },
+  { id: 'secret/google-oauth-secret', severity: 'high', re: /\bGOCSPX-[A-Za-z0-9_-]{24,}/, message: 'Google OAuth client secret' },
+  { id: 'secret/google-oauth-token', severity: 'high', re: /\bya29\.[A-Za-z0-9_-]{30,}|\b1\/\/0[A-Za-z0-9_-]{30,}/, message: 'Google OAuth token' },
+  { id: 'secret/huggingface-token', severity: 'high', re: /\bhf_[A-Za-z0-9]{30,}\b/, message: 'Hugging Face token' },
+  { id: 'secret/sendgrid-key', severity: 'high', re: /\bSG\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{40,}/, message: 'SendGrid API key' },
+  { id: 'secret/slack-app-token', severity: 'high', re: /\bxapp-\d-[A-Za-z0-9-]{20,}/, message: 'Slack app token' },
+  { id: 'secret/stripe-webhook', severity: 'medium', re: /\bwhsec_[A-Za-z0-9+\/=]{24,}/, message: 'Stripe webhook secret' },
+  { id: 'secret/pypi-token', severity: 'high', re: /\bpypi-AgE[A-Za-z0-9_-]{40,}/, message: 'PyPI token' },
+  { id: 'secret/digitalocean-token', severity: 'high', re: /\bdo[opr]_v1_[a-f0-9]{64}\b/, message: 'DigitalOcean token' },
+  { id: 'secret/docker-token', severity: 'high', re: /\bdckr_(?:pat|oat)_[A-Za-z0-9_-]{24,}/, message: 'Docker token' },
+  { id: 'secret/groq-key', severity: 'high', re: /\bgsk_[A-Za-z0-9]{40,}\b/, message: 'Groq API key' },
+  { id: 'secret/xai-key', severity: 'high', re: /\bxai-[A-Za-z0-9]{40,}\b/, message: 'xAI API key' },
+  { id: 'secret/linear-key', severity: 'high', re: /\blin_api_[A-Za-z0-9]{32,}\b/, message: 'Linear API key' },
+  { id: 'secret/url-credentials', severity: 'high', re: /\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@'"]*:[^\s:/@'"]{3,}@[^\s'"]+/i, message: 'Credentials embedded in a URL' },
 ];
 
 const GENERIC_SECRET = /\b([A-Za-z0-9_]*(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?key|auth[_-]?token|client[_-]?secret|private[_-]?key)[A-Za-z0-9_]*)\b["']?\s*[:=]\s*["']([^"'\s]{8,})["']/i;
@@ -101,11 +114,14 @@ const SUPPLY_RULES: LineRule[] = [
 
 // ---------- reviewer & tooling config ----------
 
-/** Files that steer AI agents or dev tools. A PR editing them can hijack the next agent run. */
-export const AGENT_CONFIG = /(^|\/)(CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|AGENT\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|\.clinerules|\.goosehints|\.aider\.conf\.yml|opencode\.jsonc?|\.mcp\.json|copilot-instructions\.md)$|(^|\/)\.(claude|codex|opencode|cursor|gemini|continue|roo|kiro|windsurf|amazonq)\/|^\.github\/(copilot|instructions|prompts|chatmodes)\//;
+/**
+ * Files that steer AI agents or dev tools. A PR editing them can hijack the next agent run.
+ * Case does not matter, because on most Macs claude.md is CLAUDE.md. A folder can also be a link, with no / at the end.
+ */
+export const AGENT_CONFIG = /(^|\/)(CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|AGENT\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|\.clinerules|\.goosehints|\.aider\.conf\.yml|opencode\.jsonc?|\.mcp\.json|copilot-instructions\.md)$|(^|\/)\.(claude|codex|opencode|cursor|gemini|continue|roo|kiro|windsurf|amazonq)(\/|$)|^\.github\/(copilot|instructions|prompts|chatmodes)(\/|$)/i;
 
 /** Files that tell security scanners what to ignore. */
-export const SCANNER_CONFIG = /(^|\/)(\.gitleaks\.toml|gitleaks\.toml|\.gitleaksignore|\.semgrepignore|\.semgrep\.ya?ml|\.semgrep\/|\.trivyignore|\.snyk|\.bandit|\.secrets\.baseline|osv-scanner\.toml|\.osv-scanner\.toml|\.trufflehogignore)/;
+export const SCANNER_CONFIG = /(^|\/)(\.gitleaks\.toml|gitleaks\.toml|\.gitleaksignore|\.semgrepignore|\.semgrep\.ya?ml|\.semgrep(\/|$)|\.trivyignore|\.snyk|\.bandit|\.secrets\.baseline|osv-scanner\.toml|\.osv-scanner\.toml|\.trufflehogignore)/i;
 
 const GOVERNANCE = /(^|\/)(CODEOWNERS|SECURITY\.md|\.github\/dependabot\.ya?ml|renovate\.json5?|\.github\/renovate\.json5?)$/;
 

@@ -10,6 +10,15 @@ export const MARKER = '<!-- prwatch -->';
 /** Second, per-head marker: lets a re-review check it hasn't already posted for this exact commit. */
 export const headMarker = (sha: string) => `<!-- prwatch head=${sha} -->`;
 
+/**
+ * The markers that PRWatch wrote: the first two lines of a review. The text after them is from the agent.
+ * A PR can make the agent write the marker of a later commit, and that commit would then get no review.
+ */
+function markersOf(comment: string): string[] {
+  const [first, second] = comment.split(/\r?\n/, 2);
+  return first === MARKER ? [first, second] : [];
+}
+
 export type Exec = (
   cmd: string,
   args: string[],
@@ -62,6 +71,18 @@ function safeToPost(text: string): string {
     out = quietMentions(hidden.slice(0, keep)) + CUT;
   }
   return out;
+}
+
+/** The temporary folder is shared, so another user could read the text, or make a file with a known name first. */
+async function withPrivateFile(text: string, use: (file: string) => Promise<unknown>): Promise<void> {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'prwatch-'));
+  try {
+    const file = path.join(dir, 'body');
+    await fs.writeFile(file, text, { mode: 0o600 });
+    await use(file);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 }
 
 /** The local branch to compare a PR with. The prompts name it. */
@@ -184,6 +205,19 @@ export class GitHubForge implements ForgeAdapter {
   }
 
   async hasMarkerComment(repo: string, pr: number, marker = MARKER): Promise<boolean> {
+    return (await this.ownComments(repo, pr)).some((body) => markersOf(body).includes(marker));
+  }
+
+  async earlierReviews(repo: string, pr: number, markers = [MARKER]): Promise<string[]> {
+    return (await this.ownComments(repo, pr))
+      .filter((body) => markers.includes(body.split(/\r?\n/, 1)[0]))
+      // Without the markers and the last line, which names PRWatch.
+      .map((body) => body.replace(/<!-- prwatch[^>]*-->\n?/g, '').replace(/\n+---\n[^\n]*By \[PRWatch\][^\n]*\s*$/, '').trim())
+      .reverse();
+  }
+
+  /** Only our own comments count: anyone can post a marker to suppress a review. Oldest first. */
+  private async ownComments(repo: string, pr: number): Promise<string[]> {
     const me = await this.viewer();
     // --paginate prints one JSON array per page, which don't join into valid JSON,
     // so --jq emits one comment object per line instead.
@@ -192,21 +226,15 @@ export class GitHubForge implements ForgeAdapter {
       `repos/${repo}/issues/${pr}/comments?per_page=100`,
       '--jq', '.[] | {login: .user.login, body} | @json',
     ]);
-    // Only our own comments count: anyone can post a marker to suppress a review.
-    return stdout.split('\n').filter((l) => l.trim() !== '').some((line) => {
+    return stdout.split('\n').filter((l) => l.trim() !== '').flatMap((line) => {
       const c = JSON.parse(line) as { login?: string; body?: string };
-      return c.login === me && typeof c.body === 'string' && c.body.includes(marker);
+      return c.login === me && typeof c.body === 'string' ? [c.body] : [];
     });
   }
 
   async postComment(repo: string, pr: number, body: string): Promise<void> {
-    const file = path.join(os.tmpdir(), `prwatch-comment-${pr}-${process.pid}.md`);
-    await fs.writeFile(file, safeToPost(body));
-    try {
-      await this.exec('gh', ['pr', 'comment', String(pr), '--repo', repo, '--body-file', file]);
-    } finally {
-      await fs.rm(file, { force: true });
-    }
+    await withPrivateFile(safeToPost(body), (file) =>
+      this.exec('gh', ['pr', 'comment', String(pr), '--repo', repo, '--body-file', file]));
   }
 
   async getDiff(repo: string, baseRef: string, headSha: string): Promise<string> {
@@ -252,14 +280,8 @@ export class GitHubForge implements ForgeAdapter {
         body: safeToPost(c.body),
       })),
     };
-    const file = path.join(os.tmpdir(), `prwatch-review-${pr}-${process.pid}.json`);
-    await fs.writeFile(file, JSON.stringify(payload));
-    try {
-      await this.exec('gh', [
-        'api', '-X', 'POST', `repos/${repo}/pulls/${pr}/reviews`, '--input', file,
-      ]);
-    } finally {
-      await fs.rm(file, { force: true });
-    }
+    await withPrivateFile(JSON.stringify(payload), (file) => this.exec('gh', [
+      'api', '-X', 'POST', `repos/${repo}/pulls/${pr}/reviews`, '--input', file,
+    ]));
   }
 }

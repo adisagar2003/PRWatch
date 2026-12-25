@@ -1,0 +1,11 @@
+Real programs. BEFORE and AFTER ran at the same time on the same computer.
+
+BEFORE (main)
+4 programs save at the same time: saves 2745 | in the file 2745 | told to try again 3127 | errors 0
+kill -9 during saves: 24 programs | broken settings files 0 | lock files left 6
+after 10 seconds, saving works again: 0 of 6
+
+AFTER (this PR)
+4 programs save at the same time: saves 1909 | in the file 1909 | told to try again 3771 | errors 0
+kill -9 during saves: 24 programs | broken settings files 0 | lock files left 9
+after 10 seconds, saving works again: 8 of 8

@@ -1,5 +1,5 @@
 import { assessRisk, type ChangedFile } from './risk.js';
-import type { ReviewRecord } from '../state.js';
+import type { RepoState, ReviewRecord } from '../state.js';
 import type { SecurityMode } from '../security/types.js';
 
 export interface Pull {
@@ -21,8 +21,22 @@ export interface Pull {
   commits: { nodes: { commit: { oid: string; statusCheckRollup: { state: string } | null } }[] };
 }
 
+/** What the watcher did with this PR, in its own state file. */
+function prwatchReview(pr: Pull, rs?: RepoState): string {
+  if (!rs) return 'Not yet';
+  if (rs.failed.includes(pr.number)) return 'Failed · see the log in prw';
+  if (rs.retries[String(pr.number)]) return 'Failed · tries again';
+  if (rs.reviewed.includes(pr.number)) {
+    const head = rs.reviewedHeads?.[String(pr.number)] ?? pr.headRefOid;
+    return head === pr.headRefOid ? 'Done' : 'Done for an older commit';
+  }
+  return Date.parse(pr.createdAt) <= Date.parse(rs.watchStartedAt) ? 'None · opened before the watch' : 'Not yet';
+}
+
 /** A presentation heuristic. No write operation consumes a lane or risk estimate. */
-export function summarize(repo: string, main: string, pr: Pull, records: ReviewRecord[], mode: SecurityMode) {
+export function summarize(
+  repo: string, main: string, pr: Pull, records: ReviewRecord[], mode: SecurityMode, watched?: RepoState,
+) {
   const paths = pr.files?.nodes.map((f) => f.path) ?? [];
   const partial = !paths.length || pr.files?.pageInfo.hasNextPage || pr.changedFiles !== paths.length;
   const { risk, riskReason } = assessRisk(pr.files?.nodes ?? [], partial, pr.additions + pr.deletions);
@@ -102,7 +116,8 @@ export function summarize(repo: string, main: string, pr: Pull, records: ReviewR
     base: pr.baseRefName,
     additions: pr.additions,
     deletions: pr.deletions,
-    review: pr.reviewDecision ?? 'No decision',
+    prwatch: prwatchReview(pr, watched),
+    approval: pr.reviewDecision,
     paths,
     partial,
     lane,

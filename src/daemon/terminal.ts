@@ -1,4 +1,5 @@
 // What `prw daemon` shows in a terminal. The log file stays the full record.
+import { cleanLine } from '../clean-text.js';
 import type { Config } from '../config.js';
 
 export function startMessage(config: Config): string {
@@ -14,8 +15,6 @@ export function withTerminal(log: (msg: string) => void, out: Out = process.stdo
   if (!out.isTTY) return log;
   return (msg) => {
     log(msg);
-    // Log lines can hold a PR title. Control codes in it could change the terminal.
-    const safe = msg.replace(/[\u0000-\u001f\u007f-\u009f]/g, '');
-    out.write(`${new Date().toTimeString().slice(0, 5)}  ${safe}\n`);
+    out.write(`${new Date().toTimeString().slice(0, 5)}  ${cleanLine(msg)}\n`);
   };
 }

@@ -51,6 +51,9 @@ export function runCommand(
       reject(new Error(`${bin} timeout after ${opts.timeoutMs}ms`));
     }, opts.timeoutMs);
 
+    // A pipe can cut é or an emoji in two. This waits for the second part.
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (err += d));
     child.on('error', (e) => {

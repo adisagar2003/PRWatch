@@ -1,0 +1,20 @@
+BEFORE (main)
+code of the PR           READ
+watcher log              READ
+PR titles (state.json)   READ
+review text in /tmp      READ
+reviews posted: 1
+
+AFTER (this PR), new install
+code of the PR           blocked
+watcher log              blocked
+PR titles (state.json)   blocked
+review text in /tmp      blocked
+reviews posted: 1
+
+AFTER (this PR), folders from an old version
+code of the PR           blocked
+watcher log              blocked
+PR titles (state.json)   blocked
+review text in /tmp      blocked
+reviews posted: 1

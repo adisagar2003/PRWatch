@@ -13,7 +13,14 @@ const LEAVE = '\x1b[?25h\x1b[?1049l';
 export async function runTui(): Promise<void> {
   await ensureDirs();
   await ensureHomeRubric();
-  const config = await loadConfig();
+  let config;
+  try {
+    config = await loadConfig();
+  } catch (err) {
+    console.error(`prwatch: ${(err as Error).message}`);
+    process.exitCode = 1;
+    return;
+  }
   const tty = process.stdout.isTTY === true;
   if (tty) process.stdout.write(ENTER);
   const restore = () => {

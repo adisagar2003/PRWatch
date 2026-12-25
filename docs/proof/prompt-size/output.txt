@@ -1,0 +1,59 @@
+Real watcher. The author opens a PR with a hidden comment of 60,000 < characters, and then pushes new code.
+
+BEFORE (main)
+
+22:44:13 daemon started
+22:44:13 reviewing sample/atlas#42 "Make retries configurable" with claude
+22:44:13 posted review for sample/atlas#42
+22:44:13 daemon stopping (SIGINT)
+22:44:14 daemon started
+22:44:14 reviewing sample/atlas#42 "Make retries configurable" with claude
+22:44:14 FAILED sample/atlas#42: spawn E2BIG
+22:44:14 daemon stopping (SIGINT)
+22:44:14 daemon started
+22:44:14 reviewing sample/atlas#42 "Make retries configurable" with claude
+22:44:14 FAILED sample/atlas#42: spawn E2BIG
+22:44:14 daemon stopping (SIGINT)
+22:44:15 daemon started
+22:44:15 reviewing sample/atlas#42 "Make retries configurable" with claude
+22:44:15 FAILED sample/atlas#42: spawn E2BIG
+22:44:15 daemon stopping (SIGINT)
+22:44:15 daemon started
+22:44:15 daemon stopping (SIGINT)
+Reviews on the PR: 1
+PRWatch gave up on this PR: yes
+
+Prompt size in bytes, and if the agent can start (Linux limit: 131072)
+normal text              | first   25211 ok    | re-review   36829 ok    | chat   66711 ok   
+Japanese                 | first   65211 ok    | re-review   96829 ok    | chat  198711 E2BIG
+emoji                    | first   45211 ok    | re-review   66829 ok    | chat  128711 ok   
+HTML (Dependabot style)  | first   42248 ok    | re-review   62386 ok    | chat  120711 ok   
+only <                   | first  125211 ok    | re-review  186829 E2BIG | chat  390711 E2BIG
+control codes            | first  125211 ok    | re-review  186829 E2BIG | chat  390711 E2BIG
+
+AFTER (this PR)
+
+22:44:13 daemon started
+22:44:13 reviewing sample/atlas#42 "Make retries configurable" with claude
+22:44:13 posted review for sample/atlas#42
+22:44:13 daemon stopping (SIGINT)
+22:44:14 daemon started
+22:44:14 reviewing sample/atlas#42 "Make retries configurable" with claude
+22:44:14 posted review for sample/atlas#42 (re-review since e352b39)
+22:44:14 daemon stopping (SIGINT)
+22:44:14 daemon started
+22:44:14 daemon stopping (SIGINT)
+22:44:14 daemon started
+22:44:14 daemon stopping (SIGINT)
+22:44:14 daemon started
+22:44:15 daemon stopping (SIGINT)
+Reviews on the PR: 2
+PRWatch gave up on this PR: no
+
+Prompt size in bytes, and if the agent can start (Linux limit: 131072)
+normal text              | first   25211 ok    | re-review   36829 ok    | chat   50733 ok   
+Japanese                 | first   55209 ok    | re-review   86824 ok    | chat   50733 ok   
+emoji                    | first   45211 ok    | re-review   66829 ok    | chat   50731 ok   
+HTML (Dependabot style)  | first   42248 ok    | re-review   62386 ok    | chat   50733 ok   
+only <                   | first   55209 ok    | re-review   86821 ok    | chat   50733 ok   
+control codes            | first   55209 ok    | re-review   86821 ok    | chat   50733 ok   

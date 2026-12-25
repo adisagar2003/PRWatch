@@ -10,6 +10,7 @@ import { unwrapMarkdown } from '../review-comments.js';
 import type { ForgeAdapter, PR, PRComment } from '../forge/types.js';
 import { AgentUnavailableError, type AgentAdapter } from '../agents/index.js';
 import { MARKER } from '../forge/github.js';
+import { whenOnline } from './offline.js';
 import { buildChatPrompt } from '../prompt.js';
 import { writeDiffFiles } from './diff-files.js';
 import { PRWATCH_URL } from './job.js';
@@ -36,6 +37,8 @@ export interface ChatDeps {
   cacheRoot: string;
   timeoutMs: number;
   log: (msg: string) => void;
+  /** Replaced in tests. */
+  waitsMs?: number[];
 }
 
 /** Comments past the cursor that a trusted person wrote to @prwatch on an open PR. */
@@ -69,14 +72,18 @@ export async function runChatJob(
     const head = await forge.clone(repo, pr.number, dir);
     // The question may not need the diff, so a missing one is not fatal here.
     const diffNote = await writeDiffFiles({ forge, repo, pr, dir, head }).catch(() => '');
+    const earlier = await forge.earlierReviews(repo, pr.number, [MARKER, CHAT_MARKER]).catch((e: Error) => {
+      log(`${repo}#${pr.number}: could not read the earlier comments: ${e.message}`);
+      return [];
+    });
     const answer = (await agent.review({
-      cwd: dir, prompt: buildChatPrompt(repo, pr, comment.body) + diffNote, timeoutMs,
+      cwd: dir, prompt: buildChatPrompt(repo, pr, comment.body, earlier) + diffNote, timeoutMs,
     })).trim();
     if (answer === '') throw new Error('agent gave an empty answer');
     const footer = `\n\n---\n👁️🌀 *By [PRWatch](${PRWATCH_URL}) · answered with \`${agent.name}\`*`;
     // A reply holding MARKER would make hasMarkerComment treat the PR as already reviewed.
     const reply = `${quote(comment.body)}\n\n${unwrapMarkdown(answer)}`.replaceAll(MARKER, '&lt;!-- prwatch --&gt;');
-    await forge.postComment(repo, pr.number, `${CHAT_MARKER}\n${reply}${footer}`);
+    await whenOnline(() => forge.postComment(repo, pr.number, `${CHAT_MARKER}\n${reply}${footer}`), deps.waitsMs);
     log(`posted chat reply on ${repo}#${pr.number}`);
     return 'replied';
   } catch (e) {

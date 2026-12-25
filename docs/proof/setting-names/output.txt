@@ -1,0 +1,58 @@
+BEFORE (main)
+
+config.json: {"repos":["a/b"],"agnet":"codex"}
+
+$ prw daemon
+22:25  daemon started
+Watching 1 repo with claude. Checks every 3 min. Press Ctrl+C to stop.
+22:25  a/b: 1 PR was open before, so it gets no review. Open a new PR to get one.
+
+$ prw
+ ◉ prwatch                                                                            1 repo · claude · chill
+╭─ status ─────────────────────────────────────────────────────────────────────────────────────────── 22:25 ─╮
+│ ● daemon not started   ● gh   ◌ claude   security off   conflict auto-fix off                              │
+│ run `prw daemon` (or press i to install it as a service) to start watching                                 │
+│ last 24h  0 reviews · 0 re-reviews · 0 conflicts fixed                                                     │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ reviews ──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ no reviews yet · new PRs on watched repos show up here                                                     │
+│                                                                                                            │
+
+config.json: {"repos":["a/b"],"agent":"claude",}
+
+$ prw
+PRWatch/src/config.ts:119
+    throw new Error(`invalid config at ${configPath()}: ${message}`);
+          ^
+Error: invalid config at ~/.prwatch/config.json: Expected double-quoted property name in JSON at position 34 (line 1 column 35)
+    at loadConfig (PRWatch/src/config.ts:119:11)
+    at async runTui (PRWatch/src/tui/run.ts:16:18)
+    at async <anonymous> (PRWatch/src/index.ts:44:3)
+Node.js v22.24.0
+
+AFTER (this PR)
+
+config.json: {"repos":["a/b"],"agnet":"codex"}
+
+$ prw daemon
+22:25  daemon started
+Watching 1 repo with claude. Checks every 3 min. Press Ctrl+C to stop.
+22:25  config.json: "agnet" is not a setting. Did you mean "agent"?
+22:25  a/b: 1 PR was open before, so it gets no review. Open a new PR to get one.
+
+$ prw
+ ◉ prwatch                                                                            1 repo · claude · chill
+╭─ status ─────────────────────────────────────────────────────────────────────────────────────────── 22:25 ─╮
+│ ● daemon not started   ● gh   ◌ claude   security off   conflict auto-fix off                              │
+│ ⚠ config.json: "agnet" is not a setting. Did you mean "agent"?                                             │
+│ run `prw daemon` (or press i to install it as a service) to start watching                                 │
+│ last 24h  0 reviews · 0 re-reviews · 0 conflicts fixed                                                     │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ reviews ──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ no reviews yet · new PRs on watched repos show up here                                                     │
+
+config.json: {"repos":["a/b"],"agent":"claude",}
+
+$ prw
+prwatch: invalid config at ~/.prwatch/config.json: Expected double-quoted property name in JSON at position 34 (line 1 column 35)
+

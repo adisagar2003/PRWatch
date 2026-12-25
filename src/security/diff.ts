@@ -1,15 +1,20 @@
 // Parses a unified diff (`git diff` / GitHub's compare diff) into files and the lines
 // each one adds. Every check in this folder works from this, so a check only ever looks
 // at what the PR introduced, never at code that was already there.
+import { unquotePath } from '../git-path.js';
 import type { FileDiff } from './types.js';
 
-/** `a/x` → `x`; git quotes paths with unusual characters, which we unquote best-effort. */
-function cleanPath(raw: string): string {
-  let p = raw.trim();
-  if (p.startsWith('"') && p.endsWith('"')) {
-    p = p.slice(1, -1).replace(/\\(.)/g, '$1');
-  }
-  return p.replace(/^[ab]\//, '');
+/** `a/x` → `x`. Git adds a tab after a name with a space. */
+const cleanPath = (raw: string): string => unquotePath(raw.replace(/\t$/, '')).replace(/^[ab]\//, '');
+
+/**
+ * The path from `diff --git a/x b/x`. A binary file has no other line with its name. The two names are
+ * the same, so each is one half. A renamed file has two names here, but also has `rename to`.
+ */
+function headerPath(names: string): string {
+  const half = (names.length - 1) / 2;
+  const [before, after] = [cleanPath(names.slice(0, half)), cleanPath(names.slice(half + 1))];
+  return before === after ? after : names;
 }
 
 const HUNK = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
@@ -22,10 +27,8 @@ export function parseDiff(diff: string): FileDiff[] {
 
   for (const line of diff.split('\n')) {
     if (line.startsWith('diff --git ')) {
-      // `diff --git a/x b/x`. Paths with spaces are ambiguous here; ---/+++ and rename lines fix them up.
-      const m = /^diff --git (?:"?a\/(.+?)"?) (?:"?b\/(.+?)"?)$/.exec(line);
       cur = {
-        path: m ? m[2] : line.slice(11),
+        path: headerPath(line.slice(11)),
         status: 'modified',
         binary: false,
         added: [],
@@ -46,10 +49,10 @@ export function parseDiff(diff: string): FileDiff[] {
       } else if (line.startsWith('deleted file mode ')) {
         cur.status = 'deleted';
       } else if (line.startsWith('rename from ')) {
-        cur.oldPath = cleanPath(line.slice(12));
+        cur.oldPath = unquotePath(line.slice(12)); // No a/ or b/ here.
         cur.status = 'renamed';
       } else if (line.startsWith('rename to ')) {
-        cur.path = cleanPath(line.slice(10));
+        cur.path = unquotePath(line.slice(10));
       } else if (line.startsWith('Binary files ') || line === 'GIT binary patch') {
         cur.binary = true;
       } else if (line.startsWith('+++ ') && !line.startsWith('+++ /dev/null')) {
