@@ -1,0 +1,15 @@
+The real codex 0.180.0, started by PRWatch. The sign-in is false. Its address is a false one that only a
+local test proxy can answer, so nothing left the computer.
+
+codex alone, with a proxy:           The review came through the proxy.
+
+=== BEFORE (main, after PR 26) ===
+PRWatch, proxy:                      ERROR: codex timeout after 25000ms
+PRWatch, proxy and CODEX_HOME:       ERROR: codex is signed out. Run `codex login`
+
+=== AFTER (this PR) ===
+PRWatch, proxy:                      OK: The review came through the proxy.
+PRWatch, proxy and CODEX_HOME:       OK: The review came through the proxy.
+PRWatch, only CODEX_API_KEY:         ERROR: codex is signed out. Run `codex login`. PRWatch does not use CODEX_API_KEY
+
+All tests: 583 passed, 1 failed (known: "kills the whole process tree on timeout", cloud container)

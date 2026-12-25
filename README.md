@@ -215,7 +215,7 @@ Tag `@prwatch` in a comment on any open PR in a watched repo and prwatch replies
 Watching a public repo means running your agent against untrusted input: the PR title/body, and the PR's own files (which can include agent-instruction files like `CLAUDE.md` that an attacker committed to influence your agent). Recommendations:
 
 - Only watch repos you trust, or ones where you review PRs from trusted contributors only.
-- Reviews and chat run Claude with the Read tool only and Codex in its read-only sandbox. Both ignore environment variables such as `GH_TOKEN` and `ANTHROPIC_API_KEY`, so sign in with the CLI. Claude also ignores settings and hooks from the PR.
+- Reviews and chat run Claude with the Read tool only and Codex in its read-only sandbox. Both ignore environment variables such as `GH_TOKEN` and `ANTHROPIC_API_KEY`, so sign in with the CLI. They do get your proxy, certificate and sign-in folder settings, such as `HTTPS_PROXY` and `CODEX_HOME`. Claude also ignores settings and hooks from the PR.
 - These limits do not apply to OpenCode or to automatic conflict resolution. A read-only agent can still read your files. This is not an OS sandbox.
 - Run the agent with restrictive permission settings (e.g. no auto-approve of shell/network tools) when watching third-party repos.
 

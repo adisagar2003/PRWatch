@@ -247,3 +247,33 @@ describe('normal reviews and chat', () => {
     expect(await run('codex', true)).toContain('--sandbox workspace-write');
   });
 });
+
+describe('the environment of a read-only agent', () => {
+  const NEEDED = {
+    HTTPS_PROXY: 'http://proxy.test:1', http_proxy: 'http://proxy.test:2', no_proxy: 'localhost',
+    NODE_EXTRA_CA_CERTS: '/certs/company.pem', SSL_CERT_FILE: '/certs/all.pem',
+    CLAUDE_CONFIG_DIR: '/custom/claude', CODEX_HOME: '/custom/codex', XDG_DATA_HOME: '/custom/data',
+  };
+  const PRIVATE = { GH_TOKEN: 't1', ANTHROPIC_API_KEY: 't2', OPENAI_API_KEY: 't3', AWS_SECRET_ACCESS_KEY: 't4', MY_SETTING: 't5' };
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it('has the network and sign-in folders, and no keys', async () => {
+    const bin = await writeScript('show-env', 'env');
+    for (const [k, v] of Object.entries({ ...NEEDED, ...PRIVATE })) vi.stubEnv(k, v);
+    const out = await makeAgent('claude', bin, () => []).review({ cwd: tmp, prompt: 'go', timeoutMs: 5000 });
+    for (const [k, v] of Object.entries(NEEDED)) expect(out).toContain(`${k}=${v}\n`);
+    for (const k of Object.keys(PRIVATE)) expect(out).not.toContain(`${k}=`);
+  });
+
+  it('says that an API key is not used when the agent is signed out', async () => {
+    const bin = await writeScript('signed-out', 'echo "Not logged in · Please run /login"; exit 1');
+    const message = () => makeAgent('claude', bin, () => []).review({ cwd: tmp, prompt: 'go', timeoutMs: 5000 })
+      .then(() => 'no error', (e: Error) => e.message);
+    vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('ANTHROPIC_AUTH_TOKEN', '');
+    vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', '');
+    expect(await message()).toBe('claude is signed out. Run `claude`, then type /login');
+    vi.stubEnv('ANTHROPIC_API_KEY', 'test-only-key');
+    expect(await message()).toBe('claude is signed out. Run `claude`, then type /login. PRWatch does not use ANTHROPIC_API_KEY');
+  });
+});
