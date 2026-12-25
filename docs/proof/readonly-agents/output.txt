@@ -1,0 +1,48 @@
+Test: a PR checkout with its own Claude settings file and a SessionStart hook that creates a file.
+PRWatch's own Claude adapter was started in that checkout. No model call was made.
+
+before (main): hook from the PR: RAN
+after  (fix):  hook from the PR: did not run
+after  (fix):  hook from the PR: did not run   (second run)
+
+Unit tests, run in the cloud container:
+ ✓ src/daemon/job.test.ts > runReviewJob: diff files for read-only agents > writes the full diff and names it in the prompt 15ms
+ ✓ src/daemon/job.test.ts > runReviewJob: diff files for read-only agents > reads both diffs from the clone, with no API call 88ms
+ ✓ src/daemon/job.test.ts > runReviewJob: diff files for read-only agents > fails instead of posting a review made without a diff 11ms
+ ✓ src/agents/index.test.ts > normal reviews and chat > claude gets the Read tool only and ignores settings from the PR 4ms
+ ✓ src/agents/index.test.ts > normal reviews and chat > codex always asks for its read-only sandbox 4ms
+ ✓ src/agents/index.test.ts > normal reviews and chat > no agent sees unrelated credentials 10ms
+ ✓ src/agents/index.test.ts > normal reviews and chat > conflict jobs keep their write access 8ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 101 passed (102)
+
+The 1 failure is "kills the whole process tree on timeout". It also fails on main in this container,
+because PID 1 there takes about 1 second to clear dead processes. It passes in GitHub Actions.
+
+Full review with a fake gh, a fake claude and a local Git repo. The fake claude records what it receives.
+
+== before
+17:59  posted review for sample/atlas#42
+sees GH_TOKEN: test-only
+full.diff:
+grep: .git/prwatch/full.diff: No such file or directory
+(no file)
+
+== after
+17:59  posted review for sample/atlas#42
+option: --setting-sources=user
+option: --strict-mcp-config
+option: --permission-mode=dontAsk
+option: --tools=Read
+option: --allowedTools=Read
+option: --
+sees GH_TOKEN: no
+full.diff:
+--- a/retry.js
++++ b/retry.js
+-const limit = 3;
++const limit = opts.limit || 3;
+
+After the merge with main: 327 passed, 1 failed (the same container failure).
+
+After the second merge with main: 338 passed, 1 failed (the same container failure).

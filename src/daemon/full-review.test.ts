@@ -311,7 +311,11 @@ const DIFF_AGENT = `
   const prompt = process.argv.join(' ') + require('node:fs').readFileSync(0, 'utf8');
   const range = [...prompt.matchAll(/git diff ((?:\\S+\\.\\.\\.|\\w{40} )HEAD)/g)].at(-1)[1].split(' ');
   const { stdout, stderr } = spawnSync('git', ['diff', '--stat', ...range], { encoding: 'utf8' });
-  console.log('These are the files that changed in this PR:\\n' + stdout + stderr);`;
+  console.log('These are the files that changed in this PR:\\n' + stdout + stderr);
+  const file = '.git/prwatch/since.diff';
+  const fs = require('node:fs');
+  const files = fs.existsSync(file) ? [...fs.readFileSync(file, 'utf8').matchAll(/^diff --git a\\/(\\S+)/gm)].map((m) => m[1]) : [];
+  if (files.length > 0) console.log('The file has ' + files.join(', ') + ' only.');`;
 
 describe('a push after the base branch changed', () => {
   const onPR = (...args: string[]) => {
@@ -365,6 +369,7 @@ describe('a push after the base branch changed', () => {
     expect(again).toContain('1 file changed');
     expect(again).not.toContain('login.js'); // From main.
     expect(again).not.toContain('retry.js'); // Reviewed before.
+    expect(again).toContain('The file has new.js only.'); // For an agent with no shell.
   }, 60_000);
 
   it('uses the old way when the old version conflicts with the new base branch', async () => {

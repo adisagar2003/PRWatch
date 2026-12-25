@@ -120,7 +120,7 @@ PRWatch runs the internal SecurityWatch module in the existing review job. It us
 
 **Block** means critical or high findings. **Needs fixes** means medium findings. **Incomplete** (PARTIAL in the TUI) means the selected checks could not finish, including a missing applicable scanner, an unscanned binary, or an invalid security response. A known blocker takes precedence over incomplete coverage. **Clear** applies only to the selected checks on the recorded revision. Verdicts are advisory. This feature does not merge, enforce branch protection, or grant GitHub permissions.
 
-The full security pass uses Claude with the Read tool or Codex in read-only mode in a temporary directory with the diff. It can use an additional agent call per review. OpenCode lacks an enforced read-only adapter, so the dedicated pass is unavailable and coverage is incomplete. Scanner and security-agent processes receive a reduced environment and still run as your OS user. Use CLI sign-in and run only on a machine and repositories appropriate for your agent permissions. This feature does not sandbox the regular reviewer, chat or conflict resolver.
+The full security pass uses Claude with the Read tool or Codex in read-only mode in a temporary directory with the diff. It can use an additional agent call per review. OpenCode lacks an enforced read-only adapter, so the dedicated pass is unavailable and coverage is incomplete. Scanner and security-agent processes receive a reduced environment and still run as your OS user. Use CLI sign-in and run only on a machine and repositories appropriate for your agent permissions. Regular reviews and chat use the same limits. Conflict resolution can still write files.
 
 ## Configuration
 
@@ -208,13 +208,15 @@ Tag `@prwatch` in a comment on any open PR in a watched repo and prwatch replies
 
 - Only repo **owners, members and collaborators** get answers, so strangers on a public repo can't run your agent. Note "members" means anyone in the repo's org, and collaborators include read-only ones.
 - Only comments written after chat was switched on are answered. Each comment is answered once; a failed answer isn't retried, so tag again.
-- The agent runs against a fresh clone of the PR with the same CLI flags as a review. It is told not to change anything, but prwatch doesn't sandbox it: your agent's own permission settings are the real limit (see [Security](#security)).
+- The agent runs against a fresh clone of the PR with the same CLI flags as a review. Claude and Codex can only read (see [Security](#security)). OpenCode has no read-only mode.
 
 ## Security
 
 Watching a public repo means running your agent against untrusted input: the PR title/body, and the PR's own files (which can include agent-instruction files like `CLAUDE.md` that an attacker committed to influence your agent). Recommendations:
 
 - Only watch repos you trust, or ones where you review PRs from trusted contributors only.
+- Reviews and chat run Claude with the Read tool only and Codex in its read-only sandbox. Both ignore environment variables such as `GH_TOKEN` and `ANTHROPIC_API_KEY`, so sign in with the CLI. Claude also ignores settings and hooks from the PR.
+- These limits do not apply to OpenCode or to automatic conflict resolution. A read-only agent can still read your files. This is not an OS sandbox.
 - Run the agent with restrictive permission settings (e.g. no auto-approve of shell/network tools) when watching third-party repos.
 
 prwatch fences the PR title/description inside `<untrusted-pr-content>` tags in the prompt sent to your agent, but this cannot prevent an agent from reading attacker-added files in the checkout itself — that mitigation must come from your agent's own permission model.

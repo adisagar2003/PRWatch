@@ -10,6 +10,7 @@ import { resolveRubric } from '../rubric.js';
 import { buildPrompt, earlierReviewsNote, reReviewNote, lineCommentsNote } from '../prompt.js';
 import { resolveLearnings } from '../learnings.js';
 import { splitReview, commentableLines, keepInDiff, formatCommentBody, type AgentLineComment } from '../review-comments.js';
+import { writeDiffFiles } from './diff-files.js';
 import { MARKER, headMarker } from '../forge/github.js';
 import { isOffline, whenOnline } from './offline.js';
 
@@ -109,8 +110,10 @@ export async function runReviewJob(
       return 'skipped-existing';
     }
     let securitySection = '';
+    let known: string | undefined;
     if (deps.security && deps.security !== 'off') {
       const diff = await forge.getDiff(repo, pr.baseSha ?? pr.baseRef, head);
+      known = diff;
       const { evidence, markdown } = await reviewSecurity({
         mode: deps.security, dir, diff, headSha: head, baseSha: pr.baseSha, agent, timeoutMs,
       });
@@ -128,7 +131,15 @@ export async function runReviewJob(
     }
     const rubric = await resolveRubric(dir);
     const reviewed = sinceSha === undefined ? undefined : await onNewBase(dir, sinceSha);
+    let diffNote = '';
+    try {
+      diffNote = await writeDiffFiles({ forge, repo, pr, dir, head, known, sinceSha: reviewed ?? sinceSha });
+    } catch (e) {
+      // Claude has no shell here, so without a diff its review would be a guess.
+      if (agent.name === 'claude') throw new Error(`no diff to review: ${(e as Error).message}`);
+    }
     const prompt = buildPrompt(rubric, repo, pr, profile, await resolveLearnings(dir)) + (sinceSha ? reReviewNote(sinceSha, reviewed) : '')
+      + diffNote
       + (lineComments ? lineCommentsNote() : '');
     const raw = (await agent.review({ cwd: dir, prompt: prompt + earlier, timeoutMs })).trim();
     const { summary, comments, error, listed } = splitReview(raw);
