@@ -69,8 +69,12 @@ export async function runChatJob(
     log(`answering @${comment.author} on ${repo}#${pr.number} with ${agent.name}`);
     await fs.mkdir(cacheRoot, { recursive: true });
     await forge.clone(repo, pr.number, dir);
+    const earlier = await forge.earlierReviews(repo, pr.number, [MARKER, CHAT_MARKER]).catch((e: Error) => {
+      log(`${repo}#${pr.number}: could not read the earlier comments: ${e.message}`);
+      return [];
+    });
     const answer = (await agent.review({
-      cwd: dir, prompt: buildChatPrompt(repo, pr, comment.body), timeoutMs,
+      cwd: dir, prompt: buildChatPrompt(repo, pr, comment.body, earlier), timeoutMs,
     })).trim();
     if (answer === '') throw new Error('agent gave an empty answer');
     const footer = `\n\n---\n👁️🌀 *By [PRWatch](${PRWATCH_URL}) · answered with \`${agent.name}\`*`;
