@@ -121,13 +121,16 @@ describe('what PRWatch did with a PR', () => {
   });
   it('says that it failed, and if it tries again', () => {
     const rs = watched();
-    recordFailure(rs, 3);
+    recordReviewed(rs, 3, 'head0'); // A review of an older commit does not hide the failure.
+    recordFailure(rs, 3, 'head1');
     expect(did(rs)).toBe('Failed · tries again');
-    for (let i = 1; i < MAX_ATTEMPTS; i++) recordFailure(rs, 3);
-    expect(did(rs)).toBe('Failed · see the log in prw');
-    // A review of an older commit does not hide the failure.
-    recordReviewed(rs, 3, 'head0');
-    expect(did(rs)).toBe('Failed · see the log in prw');
+    for (let i = 1; i < MAX_ATTEMPTS; i++) recordFailure(rs, 3, 'head1');
+    expect(did(rs)).toBe('Failed · a new push tries again');
+  });
+  it('is not failed after a new push', () => {
+    const rs = watched();
+    for (let i = 0; i < MAX_ATTEMPTS; i++) recordFailure(rs, 3, 'head0');
+    expect(did(rs)).toBe('Not yet');
   });
   it('says when the PR is too old for a review', () => {
     expect(did(watched({ watchStartedAt: '2026-12-02T00:00:00Z' }))).toBe('None · opened before the watch');

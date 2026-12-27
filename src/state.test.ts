@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  loadState, saveState, ensureRepoState, recordReviewed, backfillReviewedHeads, markOwnPush, recordFailure, MAX_ATTEMPTS,
+  loadState, saveState, ensureRepoState, recordReviewed, backfillHeads, markOwnPush, recordFailure, gaveUp, MAX_ATTEMPTS,
   conflictAttemptsLeft, recordConflictFailure, pruneConflictAttempts, type RepoState,
 } from './state.js';
 import type { PR } from './forge/types.js';
@@ -46,12 +46,12 @@ describe('state', () => {
     expect(rs.reviewedHeads).toEqual({ '7': 'sha1' });
   });
 
-  it('backfillReviewedHeads pins legacy reviews to the current head, without overwriting', () => {
+  it('backfillHeads pins legacy reviews to the current head, without overwriting', () => {
     const rs = ensureRepoState({ lastTickAt: null, repos: {} }, 'a/b', new Date());
     rs.reviewed = [1, 2];
     rs.reviewedHeads = { '2': 'old' };
     const open = (n: number, headSha: string) => ({ number: n, headSha }) as PR;
-    backfillReviewedHeads(rs, [open(1, 'cur1'), open(2, 'cur2'), open(3, 'cur3')]);
+    backfillHeads(rs, [open(1, 'cur1'), open(2, 'cur2'), open(3, 'cur3')]);
     expect(rs.reviewedHeads).toEqual({ '1': 'cur1', '2': 'old' });
   });
 
@@ -76,12 +76,34 @@ describe('state', () => {
     const s = { lastTickAt: null, repos: {} };
     const rs = ensureRepoState(s, 'a/b', new Date());
     for (let i = 1; i < MAX_ATTEMPTS; i++) {
-      recordFailure(rs, 9);
+      recordFailure(rs, 9, 'sha1');
       expect(rs.failed).toEqual([]);
     }
-    recordFailure(rs, 9); // third attempt
+    recordFailure(rs, 9, 'sha1'); // third attempt
     expect(rs.failed).toEqual([9]);
     expect(rs.retries['9']).toBeUndefined();
+  });
+
+  it('starts a new count for a new commit, and forgets failures after a review', () => {
+    const rs = ensureRepoState({ lastTickAt: null, repos: {} }, 'a/b', new Date());
+    for (let i = 0; i < MAX_ATTEMPTS; i++) recordFailure(rs, 9, 'sha1');
+    expect([gaveUp(rs, 9, 'sha1'), gaveUp(rs, 9, 'sha2')]).toEqual([true, false]);
+    recordFailure(rs, 9, 'sha2');
+    expect(rs).toMatchObject({ failed: [], retries: { '9': 1 }, failedHeads: { '9': 'sha2' } });
+    recordFailure(rs, 9, 'sha3'); // One failure for each commit is not three for one commit.
+    recordFailure(rs, 9, 'sha4');
+    expect(gaveUp(rs, 9, 'sha4')).toBe(false);
+    recordReviewed(rs, 9, 'sha4');
+    expect(rs).toMatchObject({ failed: [], retries: {}, failedHeads: {} });
+  });
+
+  it('waits for the next push when an older version stopped trying', () => {
+    const rs = ensureRepoState({ lastTickAt: null, repos: {} }, 'a/b', new Date());
+    rs.failed = [9];
+    const open = (headSha: string) => [{ number: 9, headSha } as PR];
+    backfillHeads(rs, open('now'));
+    backfillHeads(rs, open('next'));
+    expect([gaveUp(rs, 9, 'now'), gaveUp(rs, 9, 'next')]).toEqual([true, false]);
   });
 
   it('throws on corrupt JSON with state path in error message', async () => {

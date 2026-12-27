@@ -37,6 +37,8 @@ export interface RepoState {
   reviewed: number[];
   failed: number[];
   retries: Record<string, number>;
+  /** Head SHA of the last failed review, keyed by PR number. A newer head starts a new count. */
+  failedHeads?: Record<string, string>;
   /** Failed conflict-resolution attempts, keyed `<pr>@<headSha>`, so we stop retrying forever. */
   conflictAttempts?: Record<string, number>;
   /** Head SHA the last posted review covered, keyed by PR number. A newer head earns a re-review. */
@@ -114,15 +116,26 @@ export function ensureRepoState(s: State, repo: string, now: Date): RepoState {
   return s.repos[repo];
 }
 
+function forgetFailures(rs: RepoState, pr: number): void {
+  rs.failed = rs.failed.filter((n) => n !== pr);
+  delete rs.retries[String(pr)];
+  delete rs.failedHeads?.[String(pr)];
+}
+
+/** Whether PRWatch stopped trying to review this commit. */
+export const gaveUp = (rs: RepoState, pr: number, headSha: string): boolean =>
+  rs.failed.includes(pr) && (rs.failedHeads?.[String(pr)] ?? headSha) === headSha;
+
 export function recordReviewed(rs: RepoState, pr: number, headSha?: string): void {
   if (!rs.reviewed.includes(pr)) rs.reviewed.push(pr);
-  delete rs.retries[String(pr)];
+  forgetFailures(rs, pr);
   if (headSha !== undefined) (rs.reviewedHeads ??= {})[String(pr)] = headSha;
 }
 
-/** Reviews recorded before SHAs were tracked count as covering today's head, so upgrading doesn't re-review everything. */
-export function backfillReviewedHeads(rs: RepoState, open: PR[]): void {
+/** Reviews and failures recorded before SHAs were tracked count as covering today's head, so upgrading doesn't re-review everything. */
+export function backfillHeads(rs: RepoState, open: PR[]): void {
   for (const pr of open) {
+    if (rs.failed.includes(pr.number)) (rs.failedHeads ??= {})[String(pr.number)] ??= pr.headSha;
     if (!rs.reviewed.includes(pr.number)) continue;
     rs.reviewedHeads ??= {};
     rs.reviewedHeads[String(pr.number)] ??= pr.headSha;
@@ -155,7 +168,9 @@ export function pruneConflictAttempts(rs: RepoState, open: PR[]): void {
   }
 }
 
-export function recordFailure(rs: RepoState, pr: number): void {
+export function recordFailure(rs: RepoState, pr: number, headSha: string): void {
+  if ((rs.failedHeads?.[String(pr)] ?? headSha) !== headSha) forgetFailures(rs, pr);
+  (rs.failedHeads ??= {})[String(pr)] = headSha;
   const attempts = (rs.retries[String(pr)] ?? 0) + 1;
   if (attempts >= MAX_ATTEMPTS) {
     if (!rs.failed.includes(pr)) rs.failed.push(pr);

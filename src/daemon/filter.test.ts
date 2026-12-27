@@ -36,9 +36,12 @@ describe('prsNeedingReview: re-review on push', () => {
     expect(prsNeedingReview([pushed], rs({ reviewed: [1] }))).toEqual([]);
   });
 
-  it('skips a PR we gave up on', () => {
+  it('skips a PR we gave up on, until the next push', () => {
     const state = rs({ reviewed: [1], failed: [1], reviewedHeads: { '1': 'sha1' } });
     expect(prsNeedingReview([pushed], state)).toEqual([]);
+    state.failedHeads = { '1': 'sha2' };
+    expect(prsNeedingReview([pushed], state)).toEqual([]);
+    expect(prsNeedingReview([{ ...pushed, headSha: 'sha3' }], state).map((p) => p.number)).toEqual([1]);
   });
 });
 

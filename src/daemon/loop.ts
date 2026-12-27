@@ -3,8 +3,8 @@ import { ensureDirs, cacheDir } from '../paths.js';
 import { loadConfig, settingProblems, type Config } from '../config.js';
 import {
   loadState, saveState as persistState, ensureRepoState,
-  recordReviewed, recordFailure, recordConflictFailure, pruneConflictAttempts,
-  backfillReviewedHeads, markOwnPush, recordHistory, type State,
+  gaveUp, recordReviewed, recordFailure, recordConflictFailure, pruneConflictAttempts,
+  backfillHeads, markOwnPush, recordHistory, type State,
 } from '../state.js';
 import { ensureHomeRubric } from '../rubric.js';
 import { GitHubForge, ghProblem } from '../forge/github.js';
@@ -74,13 +74,11 @@ async function runTick(deps: TickDeps): Promise<void> {
       const older = olderPRs(prs, rs).length;
       if (older > 0) log(`${repo}: ${noReview(older)} Open a new PR to get one.`);
     }
-    backfillReviewedHeads(rs, prs);
+    backfillHeads(rs, prs);
     for (const pr of prsNeedingReview(prs, rs, config.reReviewOnPush)) {
       const sinceSha = rs.reviewed.includes(pr.number)
         ? rs.reviewedHeads?.[String(pr.number)]
         : undefined;
-      // ponytail: a re-review failing MAX_ATTEMPTS times marks the PR failed for good, same
-      // as a first review. Per-head failure counters (like conflictAttempts) if that bites.
       let reviewedHead = pr.headSha;
       let security: SecurityEvidence | undefined;
       const onReviewedHead = (sha: string) => { reviewedHead = sha; };
@@ -99,9 +97,9 @@ async function runTick(deps: TickDeps): Promise<void> {
       const outcome = result === 'skipped-existing' || result === 'skipped-closed' ? 'skipped' : result;
       finishJob(deps, repo, pr, 'review', rereview, started, outcome, security);
       if (result === 'failed') {
-        recordFailure(rs, pr.number);
+        recordFailure(rs, pr.number, pr.headSha);
         // Only once we've given up — retries would otherwise notify MAX_ATTEMPTS times.
-        if (rs.failed.includes(pr.number)) {
+        if (gaveUp(rs, pr.number, pr.headSha)) {
           announce(`review failed for ${repo}#${pr.number} · ${pr.title}`);
         }
       } else {

@@ -21,7 +21,7 @@ Leave the PR open if it changes agent permissions, automatic pushes, stored data
 | Where | Turn on | Add a flag |
 |---|---|---|
 | Website | `?flags=name` in the URL | Add `data-flag="name" hidden` to the element |
-| App | Dashboard → Settings → Beta | Add it to `src/flags.ts` (waits for the app flags PR) |
+| App | Dashboard → Settings → Beta | Add it to `src/flags.ts` |
 
 Flags are off by default. Remove a flag only after the owner approves the feature.
 

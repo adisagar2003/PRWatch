@@ -27,6 +27,7 @@ PRWatch is safer, loses fewer reviews, and says what to do when something is wro
 **Fewer lost reviews**
 
 - PRWatch waits when the network is down, or when the agent is missing, signed out or at its usage limit. Then it continues.
+- When a review fails three times, the next push tries again. Before, the PR never got a review.
 - Only one watcher runs at a time, so a PR does not get two reviews.
 - A broken settings file or a stop during a review no longer breaks the next run.
 
@@ -36,6 +37,7 @@ PRWatch is safer, loses fewer reviews, and says what to do when something is wro
 - `prw --help` shows all commands. `prw service uninstall` stops the background service.
 - You can add any repo by its name or its GitHub link, also a team repo.
 - **Review jobs** in the dashboard shows why a job failed or was skipped.
+- **Settings → Beta** in the dashboard has switches for new features. The first is **Next PR**: it shows the one PR to look at next. It is off by default.
 - After an update, PRWatch tells you if the watcher is still the old version.
 
 # PRWatch 1.2.0

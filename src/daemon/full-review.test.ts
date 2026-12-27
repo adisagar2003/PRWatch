@@ -523,6 +523,30 @@ it('answers a question one time, and notifies nobody', async () => {
   }
 }, 60_000);
 
+it('stops after three failures, and a new push starts a new count', async () => {
+  const runs = path.join(dir, 'runs');
+  const count = async () => (await fs.readFile(runs, 'utf8').catch(() => '')).length;
+  const agent = (then: string) => script('claude', `require('node:fs').appendFileSync(${JSON.stringify(runs)}, 'x'); ${then}`);
+  await agent("console.error('boom'); process.exit(1);");
+  for (let i = 0; i < 4; i++) await pollOnce();
+  expect(await count()).toBe(3);
+
+  await push('export const limit = (n) => n ?? 3;\n');
+  for (let i = 0; i < 4; i++) await pollOnce();
+  expect(await count()).toBe(6);
+  expect(await comments()).toEqual([]);
+
+  await agent(`console.log(${JSON.stringify(REVIEW)});`);
+  await pollOnce();
+  expect(await count()).toBe(6);
+  await push('export const limit = (n) => n ?? 4;\n');
+  await pollOnce();
+  await pollOnce();
+  expect(await count()).toBe(7);
+  expect(await comments()).toHaveLength(1);
+  expect((await state()).repos['sample/atlas']).toMatchObject({ failed: [], retries: {}, failedHeads: {} });
+}, 60_000);
+
 it('gives the agent its review and its earlier answers with a question', async () => {
   await fs.writeFile(path.join(dir, 'home', 'config.json'), '{"repos":["sample/atlas"],"notifications":false,"chat":true}');
   await pollOnce(); // The review.
