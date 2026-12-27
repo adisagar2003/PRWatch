@@ -2,8 +2,8 @@
 
 | Cycle | Change | Flag | PR | Result | Lesson |
 |---|---|---|---|---|---|
-| 1 | Reviews and chat use read-only agents | none (security fix) | [26](https://github.com/adisagar2003/PRWatch/pull/26) | Open. The owner decides: agent permissions. | A PR's own settings could run commands. Claude without a shell needs the diff as a file. |
-| 1 | App flags and the Next PR card | `next-pr` | [27](https://github.com/adisagar2003/PRWatch/pull/27) | Open. The owner decides: stored data. | New app features need this PR first. |
+| 1 | Reviews and chat use read-only agents | none (security fix) | [26](https://github.com/adisagar2003/PRWatch/pull/26) | Merged. The owner approved it. | A PR's own settings could run commands. Claude without a shell needs the diff as a file. |
+| 1 | App flags and the Next PR card | `next-pr` | [27](https://github.com/adisagar2003/PRWatch/pull/27) | Merged. The owner approved it. | New app features need this PR first. |
 | 1 | Website flags and the "Check your computer" step | `check` | [28](https://github.com/adisagar2003/PRWatch/pull/28) | Merged. CI passed. | Tests that run at the same time must not share files. One check gave a false result. |
 | 2 | The watcher survives a broken config or state file | none (bug fix) | [29](https://github.com/adisagar2003/PRWatch/pull/29) | Merged. CI passed. The live site loads. | Break the real app on purpose. This found a crash that the tests missed. |
 | 3 | `prw --help`, and a clear message for typos | none (bug fix) | [30](https://github.com/adisagar2003/PRWatch/pull/30) | Merged. CI passed. | Use the app as a new user: three wrong commands all opened the full-screen app. |
@@ -51,7 +51,8 @@
 | 45 | After an update, `prw` and the dashboard say when the watcher still runs the old code, and what to do. Ninth playbook review | none (bug fix) | [72](https://github.com/adisagar2003/PRWatch/pull/72) | Merged. CI passed. | An update is not complete when the files are new. The old program still ran, with the old security problems, and the app showed "daemon up". Test the update from the last release. My first version showed a false message on a system with no local socket. A review of the diff before the merge found it. |
 | 46 | Release notes for all changes since v1.2.0, and a full practice release of 1.3.0. Nothing was published | none (docs) | [73](https://github.com/adisagar2003/PRWatch/pull/73) | Merged. CI passed. | 45 merged PRs had no release notes. Write each note in the same cycle as the change, because it is slow to collect them later. |
 | 47 | A chat question also gives the agent its review and its earlier answers, so "why?" works. I also checked the dashboard server, chat and notifications for security problems and found none | none (bug fix; `chat` is off by default) | [74](https://github.com/adisagar2003/PRWatch/pull/74) | Merged. CI passed. No deploy: Vercel was at its limit of 100 a day. | A question is about something. Test a second question, not only the first. The fix is on the same line as PR 26, so I updated PR 26. |
-| 48 | Agents work again behind a proxy, with a company certificate, or with a custom sign-in folder. PR 26 stopped this. The release notes name the new sign-in rule | none (bug fix) | [75](https://github.com/adisagar2003/PRWatch/pull/75) | Open. The owner decides, because it changes what an agent gets. | PR 26 was open for 47 cycles, and I tested only what it blocks. For each limit, also test what must still work. |
+| 48 | Agents work again behind a proxy, with a company certificate, or with a custom sign-in folder. PR 26 stopped this. The release notes name the new sign-in rule | none (bug fix) | [75](https://github.com/adisagar2003/PRWatch/pull/75) | Merged. The owner approved it. | PR 26 was open for 47 cycles, and I tested only what it blocks. For each limit, also test what must still work. |
+| 49 | After three failed reviews, a new push starts a new count | none (bug fix) | [76](https://github.com/adisagar2003/PRWatch/pull/76) | Open. The owner chose this behavior, and decides about the merge: stored data. | Conflict fixes already counted for each commit, but reviews did not. When two parts have the same rule, compare them. |
 
 ## Review after cycle 45
 
@@ -144,15 +145,14 @@
 
 - Security: conflict resolution also loads settings from the PR checkout (automatic pushes, so the owner decides).
 - Review quality: a second pass that tries to disprove each finding (uses more agent calls, so the owner decides).
-- Bug: after 3 failed reviews, a PR is never reviewed again, even after a new push (stored data, so the owner decides).
 - Ease of use: with security checks off (the default), no PR is ever "Ready" in the dashboard. The README and a test say that this is intended, so the owner decides.
 - Bug: remove a repo and add it again later, and all PRs from the time between get a paid review. Found by reading the code (stored data, so the owner decides).
-- New feature: `prw review <PR link>` for a PR that was open before (behind a flag, so it waits for PR 27).
+- New feature: `prw review <PR link>` for a PR that was open before (behind a flag).
 - Security: the conflict job runs `git commit` and `git push` after the agent. An agent that can write in `.git` could add a Git hook that then runs. This is about automatic pushes, so the owner decides.
-- Paid reviews: a draft PR gets a review, and again after each push. Many tools skip drafts. A new setting needs a flag, so it waits for PR 27.
+- Paid reviews: a draft PR gets a review, and again after each push. Many tools skip drafts. A new setting needs a flag.
 - Small gap: with security off, a push that only moves the same lines to another place, with the same text around them, looks like "only the base branch changed" and gets no review. Found by reading the code.
 - Line comments: a fix that is an empty text puts an empty line in place of the code, and does not delete the line. Check this on real GitHub first.
-- Ease of use: line comments, chat and the review profile need a change in `config.json`. Switches in the dashboard Settings are a new feature, so they wait for PR 27.
+- Ease of use: line comments, chat and the review profile need a change in `config.json`. Switches in the dashboard Settings are a new feature, so they need a flag.
 - When the network stops while the agent works, the agent fails, and this counts as a failed review.
-- Chat: a question under a line comment gets no answer, because PRWatch reads only the main comments. This is a new feature, so it waits for PR 27.
+- Chat: a question under a line comment gets no answer, because PRWatch reads only the main comments. This is a new feature.
 - Chat: when an answer fails, the person who asked sees nothing on GitHub. Only the log has the reason.

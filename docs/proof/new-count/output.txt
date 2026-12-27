@@ -1,0 +1,15 @@
+The real watcher. GitHub and the agent are test programs.
+
+=== BEFORE (main) ===
+The agent fails. 4 checks: the agent ran 3 times, 0 review(s)
+Push 1. 4 checks         : the agent ran 3 times, 0 review(s)
+The agent works. 1 check : the agent ran 3 times, 0 review(s)
+Push 2. 1 check          : the agent ran 3 times, 0 review(s)
+
+=== AFTER (this PR) ===
+The agent fails. 4 checks: the agent ran 3 times, 0 review(s)
+Push 1. 4 checks         : the agent ran 6 times, 0 review(s)
+The agent works. 1 check : the agent ran 6 times, 0 review(s)
+Push 2. 1 check          : the agent ran 7 times, 1 review(s)
+
+All tests: 592 passed, 1 failed (known: "kills the whole process tree on timeout", cloud container)

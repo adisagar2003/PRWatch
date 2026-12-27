@@ -1,5 +1,5 @@
 import type { PR } from '../forge/types.js';
-import { conflictAttemptsLeft, type RepoState } from '../state.js';
+import { conflictAttemptsLeft, gaveUp, type RepoState } from '../state.js';
 
 /** PRs from before the watch started. They get no review. */
 export function olderPRs(prs: PR[], rs: RepoState): PR[] {
@@ -10,7 +10,7 @@ export function olderPRs(prs: PR[], rs: RepoState): PR[] {
 export function prsNeedingReview(prs: PR[], rs: RepoState, reReview = true): PR[] {
   const started = Date.parse(rs.watchStartedAt);
   return prs.filter((pr) => {
-    if (Date.parse(pr.createdAt) <= started || rs.failed.includes(pr.number)) return false;
+    if (Date.parse(pr.createdAt) <= started || gaveUp(rs, pr.number, pr.headSha)) return false;
     if (!rs.reviewed.includes(pr.number)) return true;
     const reviewedHead = rs.reviewedHeads?.[String(pr.number)];
     return reReview && reviewedHead !== undefined && reviewedHead !== pr.headSha;

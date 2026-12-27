@@ -1,5 +1,5 @@
 import { assessRisk, type ChangedFile } from './risk.js';
-import type { RepoState, ReviewRecord } from '../state.js';
+import { gaveUp, type RepoState, type ReviewRecord } from '../state.js';
 import type { SecurityMode } from '../security/types.js';
 
 export interface Pull {
@@ -24,7 +24,7 @@ export interface Pull {
 /** What the watcher did with this PR, in its own state file. */
 function prwatchReview(pr: Pull, rs?: RepoState): string {
   if (!rs) return 'Not yet';
-  if (rs.failed.includes(pr.number)) return 'Failed · see the log in prw';
+  if (gaveUp(rs, pr.number, pr.headRefOid)) return 'Failed · a new push tries again';
   if (rs.retries[String(pr.number)]) return 'Failed · tries again';
   if (rs.reviewed.includes(pr.number)) {
     const head = rs.reviewedHeads?.[String(pr.number)] ?? pr.headRefOid;
